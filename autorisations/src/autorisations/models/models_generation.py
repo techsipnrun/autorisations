@@ -186,8 +186,15 @@ class BaliseSourceChamp(models.Model):
 
 
 class DocumentTemplate(models.Model):
+    class Usage(models.TextChoices):
+        CLASSIQUE = 'classique', 'Balises {{ }} — docxtpl'
+        FICHE_SUIVI = 'fiche_suivi', 'Contrôles de contenu Word'
+
     id = models.AutoField(primary_key=True)
     nom = models.CharField(max_length=200)
+    usage = models.CharField(max_length=20, choices=Usage.choices, default=Usage.CLASSIQUE)
+    sources_suivi = models.JSONField(default=dict, blank=True,
+        help_text='Associations des tags SDT aux informations du catalogue AGIDA.')
     id_nature = models.ForeignKey(
         "autorisations.DocumentNature", models.RESTRICT, db_column="id_nature",
         related_name="templates_generation", verbose_name="Nature du document",
@@ -218,6 +225,12 @@ class DocumentTemplate(models.Model):
 
     def clean(self):
         super().clean()
+        from document_generation.services.tracking_configuration import validate_sources
+        validate_sources(self.sources_suivi)
+        if self.usage == self.Usage.FICHE_SUIVI:
+            errors = self.erreurs_suivi()
+            if errors:
+                raise ValidationError(errors)
         if bool(self.destination_relative) != bool(self.nom_fichier):
             field = "nom_fichier" if self.destination_relative else "destination_relative"
             raise ValidationError({field: "Renseignez la destination et le nom du fichier ensemble, ou laissez les deux vides."})
@@ -238,6 +251,19 @@ class DocumentTemplate(models.Model):
                 errors[name] = exc.messages
         if '{document.numero}' in (self.nom_fichier or '') and not self.id_nature_id:
             errors['id_nature'] = ['Une nature de numérotation est nécessaire pour Numéro du document.']
+        if self.usage == self.Usage.FICHE_SUIVI:
+            errors.update(self.erreurs_suivi())
+        return errors
+
+    def erreurs_suivi(self):
+        errors = {}
+        if not self.id_nature_id or self.id_nature.nature != 'Fiche de suivi' or self.id_nature.est_acte:
+            errors['id_nature'] = ['Choisissez la nature non acte « Fiche de suivi ».']
+        if self.destination_relative.replace('{num_doss}', '{dossier.numero}') not in (
+                '{dossier.emplacement}/Work/', '{dossier.emplacement}/Work'):
+            errors['destination_relative'] = ['La fiche doit être placée dans {dossier.emplacement}/Work/.']
+        if '{document.numero}' in self.nom_fichier:
+            errors['nom_fichier'] = ['La fiche de suivi ne réserve pas de numéro de document.']
         return errors
 
     class Meta:
@@ -336,6 +362,104 @@ class DocumentGeneration(models.Model):
 
     def __str__(self):
         return f'Génération {self.pk} — dossier {self.id_dossier_id}'
+
+
+class FicheSuivi(models.Model):
+    """Une fiche vivante par dossier ; le chemin reste porté par Document."""
+
+    class Statut(models.TextChoices):
+        EN_ATTENTE = 'en_attente', 'En attente'
+        EN_COURS = 'en_cours', 'En cours'
+        SYNCHRONISE = 'synchronise', 'Synchronisée'
+        A_VERIFIER = 'a_verifier', 'À vérifier'
+        ERREUR = 'erreur', 'Erreur'
+
+    id = models.AutoField(primary_key=True)
+    id_dossier = models.OneToOneField('autorisations.Dossier', models.CASCADE,
+        db_column='id_dossier', related_name='fiche_suivi')
+    id_template = models.ForeignKey(DocumentTemplate, models.RESTRICT, db_column='id_template',
+        related_name='fiches_suivi')
+    id_generation = models.OneToOneField(DocumentGeneration, models.RESTRICT,
+        db_column='id_generation', null=True, blank=True, related_name='fiche_suivi')
+    statut = models.CharField(max_length=20, choices=Statut.choices, default=Statut.EN_ATTENTE)
+    revision_demandee = models.PositiveBigIntegerField(default=1)
+    revision_traitee = models.PositiveBigIntegerField(default=0)
+    prochaine_tentative = models.DateTimeField(default=timezone.now)
+    reserve_jusqua = models.DateTimeField(null=True, blank=True)
+    reservation_token = models.UUIDField(null=True, blank=True)
+    tentatives = models.PositiveIntegerField(default=0)
+    derniere_reussite = models.DateTimeField(null=True, blank=True)
+    derniere_erreur = models.TextField(blank=True, default='')
+    controles = models.JSONField(default=dict, blank=True)
+    template_snapshot = models.JSONField(default=dict, blank=True)
+    operation_en_cours = models.JSONField(default=dict, blank=True)
+    empreinte_fichier = models.CharField(max_length=64, blank=True, default='')
+    empreinte_sources = models.CharField(max_length=64, blank=True, default='')
+    etat_cycle = models.CharField(max_length=20, default='actif', choices=[
+        ('actif', 'En instruction'), ('signature', 'Dépôt en cours'),
+        ('signe', 'Fiche signée'), ('reouverture', 'Réouverture en cours')])
+    id_document_signe = models.ForeignKey('autorisations.Document', models.RESTRICT,
+        db_column='id_document_signe', null=True, blank=True, related_name='fiches_suivi_signees')
+    operation_cycle = models.JSONField(default=dict, blank=True)
+    numero_cycle = models.PositiveIntegerField(default=1)
+    id_deposant = models.ForeignKey(settings.AUTH_USER_MODEL, models.SET_NULL, null=True, blank=True,
+        db_column='id_deposant', related_name='fiches_suivi_deposees')
+    date_creation = models.DateTimeField(default=timezone.now)
+    date_modification = models.DateTimeField(auto_now=True)
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        if self.id_template_id and self.id_template.usage != DocumentTemplate.Usage.FICHE_SUIVI:
+            errors['id_template'] = 'Choisissez un template de fiche de suivi.'
+        if self.id_generation_id:
+            if (self.id_generation.id_dossier_id != self.id_dossier_id
+                    or self.id_generation.id_template_id != self.id_template_id):
+                errors['id_generation'] = 'La génération doit appartenir au même dossier et au même template.'
+        if bool(self.reserve_jusqua) != bool(self.reservation_token):
+            errors['reservation_token'] = 'Le jeton et l’échéance de réservation doivent être renseignés ensemble.'
+        if errors:
+            raise ValidationError(errors)
+
+    class Meta:
+        managed = False
+        db_table = '"generation"."fiche_suivi"'
+        verbose_name = 'Fiche de suivi'
+        verbose_name_plural = 'Fiches de suivi'
+        constraints = [models.CheckConstraint(condition=Q(revision_traitee__lte=models.F('revision_demandee')),
+            name='fiche_suivi_revisions_check')]
+
+    def __str__(self):
+        return f'Fiche de suivi — dossier {self.id_dossier_id}'
+
+
+class DocumentTag(models.Model):
+    code = models.CharField(max_length=200, unique=True)
+    libelle = models.CharField(max_length=200)
+    source_propriete = models.CharField(max_length=200, unique=True,
+        error_messages={'unique': 'Cette information AGIDA est deja utilisee par un autre tag.'})
+
+    class Meta:
+        managed = False
+        db_table = '"generation"."document_tag"'
+        ordering = ['code']
+
+    def clean(self):
+        from document_generation.services.tracking_configuration import validate_sources
+        validate_sources({self.code: self.source_propriete})
+
+
+class FicheSuiviSynchronisation(models.Model):
+    """Reservation du passage global, independante de la synchronisation DN."""
+    id = models.IntegerField(primary_key=True, default=1)
+    derniere_execution = models.DateTimeField(null=True, blank=True)
+    reserve_jusqua = models.DateTimeField(null=True, blank=True)
+    reservation_token = models.UUIDField(null=True, blank=True)
+    derniere_erreur = models.TextField(default='', blank=True)
+
+    class Meta:
+        managed = False
+        db_table = '"generation"."fiche_suivi_synchronisation"'
 
 
 class ManualActPreparation(models.Model):

@@ -210,9 +210,16 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
     function afficherRapport(data) {
+        panel.querySelector('[data-document-suivi-disabled]').hidden = selection.usage !== 'fiche_suivi' || selection.fiche_suivi_enabled === true;
         rapport.replaceChildren();
         const balisesSection=panel.querySelector('[data-document-balises]');
-        panel.querySelector('[data-document-balise-add]').href=`#documents/balises/nouvelle?template=${selection.id}`;
+        const sdt=selection.usage==='fiche_suivi';
+        const add=panel.querySelector('[data-document-balise-add]');
+        add.href=sdt ? '#documents/tags/nouveau' : `#documents/balises/nouvelle?template=${selection.id}`;
+        add.hidden=false;
+        add.title=add.ariaLabel=sdt ? 'Ajouter un tag' : 'Ajouter une balise à ce template';
+        balisesSection.querySelector('h3').textContent=sdt ? 'Tags du modèle' : 'Balises du modèle';
+        balisesSection.setAttribute('aria-label',sdt ? 'Tags du modèle' : 'Balises du modèle');
         const balisesTable=panel.querySelector('[data-document-balises-table]');
         balisesTable.replaceChildren();balisesSection.hidden=creating;
         if (!data) {
@@ -224,7 +231,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const resultat = element('div', '');
         resultat.className = `bo-documents-result ${data.valide ? '' : 'is-error'}`;
         resultat.append(element('h3', data.valide ? '✓ Modèle valide' : '✗ Template invalide'));
-        resultat.append(element('p', data.syntaxe_valide ? '✓ Syntaxe docxtpl valide' : '✗ Syntaxe docxtpl non validée'));
+        resultat.append(element('p', data.moteur==='sdt'
+            ? (data.syntaxe_valide ? '✓ Structure des contrôles Word lisible' : '✗ Structure des contrôles Word non validée')
+            : (data.syntaxe_valide ? '✓ Syntaxe docxtpl valide' : '✗ Syntaxe docxtpl non validée')));
         rapport.append(resultat);
         const compteurs = data.compteurs || {};
         const compte = element('ul', '');
@@ -245,13 +254,25 @@ document.addEventListener('DOMContentLoaded', () => {
         table.className = 'bo-documents-table';
         const head = element('thead', '');
         const entete = element('tr', '');
-        entete.append(element('th', 'Balise'), element('th', 'Classement'));
+        entete.append(element('th', sdt ? 'Tag' : 'Balise'), element('th', 'Classement'));
         head.append(entete);
         table.append(head);
         const body = element('tbody', '');
         for (const balise of data.balises) {
             const ligne = element('tr', '');
             const classement = element('td', '');
+            if(data.moteur==='sdt') {
+                const errors=balise.erreurs || [];
+                classement.append(badge(balise.source_propriete ? 'CONNUE AGIDA' : 'À configurer', errors.length ? 'is-error' : 'is-success'));
+                classement.append(element('small',balise.source_libelle || 'Information AGIDA non sélectionnée'));
+                classement.append(element('small',`${balise.occurrences?.length || 0} occurrence(s)`));
+                const configure=element('a','→ Configurer ce tag');
+                configure.href=`#documents/tags/nouveau?code=${encodeURIComponent(balise.code)}`;
+                configure.className='bo-balise-configurer';classement.append(configure);
+                for(const error of errors) classement.append(element('small',error));
+                ligne.classList.toggle('is-unconfigured',errors.length>0);
+                ligne.append(element('td',balise.code),classement);body.append(ligne);continue;
+            }
             const definition=optionsEdition?.balises_catalogue?.[`${selection.id}:${balise.code}`] || optionsEdition?.balises_catalogue?.[`*:${balise.code}`];
             const source=definition?.source || (definition?.mode==='A_RENSEIGNER' ? 'MANUELLE' : 'AGIDA');
             const errors=balise.erreurs || (data.erreurs || []).filter(error=>error.startsWith(`${balise.code} :`) || error===`Balise inactive : ${balise.code}.` || error===`Balise connue sans provider : ${balise.code}.`);
@@ -315,7 +336,7 @@ document.addEventListener('DOMContentLoaded', () => {
         liste.hidden = true;
         fiche.hidden = false;
         panel.querySelector('[data-document-nom]').textContent = creation ? 'Nouveau template' : template.nom;
-        panel.querySelector('[data-document-etat]').replaceChildren(badge(template.actif ? 'Actif' : 'Inactif', template.actif ? 'is-success' : ''));
+        panel.querySelector('[data-document-etat]').replaceChildren(badge(template.actif ? 'ACTIF' : 'INACTIF', template.actif ? 'is-success' : 'is-error'));
         panel.querySelector('[data-document-etat]').append(configurationBadge(template));
         const configuration=panel.querySelector('[data-document-configuration]');
         messageLocal(configuration, template.configuration_complete ? '' : 'Configuration du template incomplète.');
@@ -323,6 +344,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const infos = panel.querySelector('[data-document-informations]');
         infos.replaceChildren();
         infos.append(element('dt','Nom'),element('dd',template.nom));
+        infos.append(element('dt','Type de modèle'),element('dd',template.usage==='fiche_suivi' ? 'Contrôles de contenu Word' : 'Balises {{ }} — docxtpl'));
         for (const [label, valeur] of Object.entries({Nature: template.nature, 'Chemin sous Templates/': template.chemin_relatif, État: template.actif ? 'Actif' : 'Inactif', Démarches: template.demarches.join(', ') || 'Global — toutes les démarches', 'Destination du fichier généré': template.destination_relative || 'Non définie', 'Nom du fichier': template.nom_fichier || 'Non défini'})) {
             const key={Nature:'id_nature','Chemin sous Templates/':'chemin_relatif','Destination du fichier généré':'destination_relative','Nom du fichier':'nom_fichier'}[label];
             const invalid=key && (template.configuration_errors?.[key] || (key!=='id_nature' && (!valeur || valeur==='Non définie' || valeur==='Non défini')));
@@ -373,7 +395,7 @@ document.addEventListener('DOMContentLoaded', () => {
         panel.setAttribute('aria-busy', 'true');
         liste.replaceChildren();
         try {
-            const response = await fetch(panel.dataset.documentsVerification, {method:'POST', credentials: 'same-origin', headers:{'X-CSRFToken':edition.querySelector('[name=csrfmiddlewaretoken]').value}});
+            const response = await fetch(panel.dataset.documentsCatalogue, {credentials:'same-origin'});
             if (!response.headers.get('content-type')?.includes('application/json')) throw new Error('Session expirée. Rechargez la page.');
             const data = await response.json();
             if (!response.ok) throw new Error(data.erreur || 'Chargement impossible.');
@@ -394,6 +416,29 @@ document.addEventListener('DOMContentLoaded', () => {
             restaurerDepuisUrl();
         } catch (error) { signaler(error.message, true); }
         finally { chargement = false; editButton.disabled=false; panel.removeAttribute('aria-busy'); }
+        actualiserEnArrierePlan();
+    }
+    let analyseEnCours=false;
+    async function actualiserEnArrierePlan() {
+        if(analyseEnCours) return;
+        analyseEnCours=true;
+        const previous=new Map(templates.map(template=>[template.id,template]));
+        try {
+            const response=await fetch(panel.dataset.documentsVerification, {method:'POST',credentials:'same-origin',headers:{'X-CSRFToken':edition.querySelector('[name=csrfmiddlewaretoken]').value}});
+            if(!response.headers.get('content-type')?.includes('application/json')) throw new Error('Session expir?e. Rechargez la page.');
+            const data=await response.json();
+            if(!response.ok) throw new Error(data.erreur || 'Analyse impossible.');
+            // Preserve templates saved or deleted while the background request was running.
+            templates=templates.map(template=>template===previous.get(template.id)
+                ? data.templates.find(item=>item.id===template.id) || template : template);
+            templates.push(...data.templates.filter(template=>!previous.has(template.id) && !templates.some(item=>item.id===template.id)));
+            dessinerListe();
+            if(!panel.hidden && selection && edition.hidden) {
+                const updated=templates.find(template=>template.id===selection.id);
+                if(updated) {selection=updated;afficherRapport(updated.rapport);}
+            }
+        } catch(error) { if(!panel.hidden) signaler(error.message,true); }
+        finally { analyseEnCours=false; }
     }
     panel.querySelector('[data-document-retour]').addEventListener('click', () => {
         if(creating && !edition.hidden && !window.confirm('Voulez-vous abandonner la création de ce template ?')) return;
@@ -427,6 +472,8 @@ document.addEventListener('DOMContentLoaded', () => {
             tokenFields.forEach(field=>field.load(selection[field.name]));
             tokenFields.forEach(field=>field.refreshTitles());
             edition.elements.actif.checked = selection.actif;
+            edition.elements.usage.value=selection.usage || 'classique';
+            edition.elements.sources_suivi.value=JSON.stringify(selection.sources_suivi || {});
             const emptyNature=element('option', '---');emptyNature.value='';
             edition.elements.id_nature.replaceChildren(emptyNature,...optionsEdition.natures.map(n => {
                 const option = element('option', n.nom);option.value = n.id;return option;
@@ -441,6 +488,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }));
             messageLocal(panel.querySelector('[data-document-edition-status]'), '');
             edition.hidden = false;
+            panel.querySelector('[data-document-delete]').hidden=creating;
             panel.querySelector('[data-document-informations]').hidden = true;
             panel.querySelector('[data-document-configuration]').hidden = true;
             editButton.setAttribute('aria-expanded','true');
@@ -450,6 +498,34 @@ document.addEventListener('DOMContentLoaded', () => {
         finally { editButton.disabled = false; }
     }
     editButton.addEventListener('click',ouvrirEdition);
+    const deleteButton=panel.querySelector('[data-document-delete]');
+    deleteButton.addEventListener('click',async()=>{
+        if(creating || !selection?.id || deleteButton.disabled) return;
+        const id=selection.id,route=location.hash,url=`/back-office/documents/templates/${id}/supprimer/`;
+        const status=panel.querySelector('[data-document-edition-status]');
+        const buttons=[...edition.querySelectorAll('button')];buttons.forEach(button=>{button.disabled=true;});
+        try {
+            const read=await fetch(url,{credentials:'same-origin',cache:'no-store'});
+            if(!read.headers.get('content-type')?.includes('application/json')) throw new Error('Session expirée. Rechargez la page.');
+            const impact=await read.json();if(!read.ok) throw new Error(impact.erreur || 'Impossible de préparer la suppression.');
+            if(location.hash!==route || selection?.id!==id) return;
+            const lines=impact.balises.map(b=>`• ${b.code}${b.libelle && b.libelle!==b.code ? ` — ${b.libelle}` : ''} (${b.type})`);
+            const text=`Supprimer le template « ${impact.nom} » ?\n\n`+
+                (lines.length ? `Les balises propres à ce template seront également supprimées :\n${lines.join('\n')}` : 'Aucune balise propre à ce template ne sera supprimée.')+
+                '\n\nLes balises AGIDA partagées et les fichiers Word sont conservés.';
+            if(!window.confirm(text)) return;
+            const body=new FormData();body.set('confirmation',impact.confirmation);
+            body.set('csrfmiddlewaretoken',edition.querySelector('[name=csrfmiddlewaretoken]').value);
+            const response=await fetch(url,{method:'POST',credentials:'same-origin',body});
+            const result=await response.json();if(!response.ok) throw new Error(result.erreur || 'Suppression impossible.');
+            templates=templates.filter(template=>template.id!==id);
+            optionsEdition=null;
+            if(location.hash===route && selection?.id===id) {
+                history.replaceState(null,'','#documents/templates');afficherListe();signaler('Template supprimé.');
+            }
+        } catch(error) {messageLocal(status,error.message,true);}
+        finally {buttons.forEach(button=>{button.disabled=false;});}
+    });
     panel.querySelector('[data-document-annuler]').addEventListener('click',()=>{
         if(creating) {history.replaceState(null,'','#documents/templates');afficherListe();}
         else fermerEdition();

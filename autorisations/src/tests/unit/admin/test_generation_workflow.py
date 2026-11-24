@@ -36,6 +36,15 @@ def balise(pk=42, code="projet.quantite", type="INTEGER", mode="A_RENSEIGNER", r
 
 
 class DynamicDocumentFormTests(SimpleTestCase):
+    def test_known_reset_uses_original_default_not_submitted_value(self):
+        definition=balise(1,'date',type='DATE',mode='CONNUE')
+        form=DynamicDocumentForm({'known-balise_1':'2026-11-19'},balises=[definition],prefix='known',
+                                 initial={'balise_1':date(2026,7,1)})
+        self.assertEqual(form.fields['balise_1'].widget.attrs['data-default-value'],'2026-07-01')
+        self.assertEqual(form['balise_1'].value(),'2026-11-19')
+        boolean=DynamicDocumentForm(balises=[balise(2,'accord',type='BOOLEAN',mode='CONNUE')],prefix='known',initial={'balise_2':False})
+        self.assertEqual(boolean.fields['balise_2'].widget.attrs['data-default-value'],'false')
+
     def test_noms_html_et_contexte_imbrique(self):
         form = DynamicDocumentForm({"balise_42": "15"}, balises=[balise()])
         self.assertTrue(form.is_valid(), form.errors)
@@ -496,8 +505,13 @@ class GenerationPageTests(SimpleTestCase):
             with self.subTest(value=value), patch("document_generation.views.DocxRenderer.render_to_memory") as renderer:
                 _, context = self.call_view({"balise_42": "15", "edit_known": "1", "known-balise_1": value,
                                              "action": "generate_docx"})
-                self.assertFalse(context["complete"])
-                self.assertIn("balise_1", context["known_form"].errors)
+                if value == '':
+                    # À la nouvelle arrivée (GET), une saisie vide reprend la source.
+                    self.assertTrue(context['complete'])
+                    self.assertEqual(context['final_context']['dossier']['numero'], 30769307)
+                else:
+                    self.assertFalse(context["complete"])
+                    self.assertIn("balise_1", context["known_form"].errors)
                 renderer.assert_not_called()
 
     def test_modification_connue_sans_activation_ignoree(self):

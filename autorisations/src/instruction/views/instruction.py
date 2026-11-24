@@ -5,6 +5,8 @@ from datetime import date, timedelta
 import json
 import logging
 import os
+from document_generation.services.tracking_display import tracking_context as contexte_fiche_suivi
+from document_generation.services.tracking_queue import enabled as fiche_suivi_active
 from django.conf import settings
 from django.db.models import Q, Count
 from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
@@ -1669,6 +1671,8 @@ def instruction_dossier(request, num_dossier):
     )
 
     return render(request, 'instruction/instruction_dossier.html', {
+        **contexte_fiche_suivi(dossier, request.user),
+        'fiche_suivi_enabled': fiche_suivi_active(),
         **contexte_dossiers_lies(request, dossier),
         # Dossier
         "demarche": demarche,

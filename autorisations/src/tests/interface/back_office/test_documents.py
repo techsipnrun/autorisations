@@ -19,12 +19,21 @@ class DocumentsInterfaceTests(SimpleTestCase):
         javascript = (src / "backoffice/static/backoffice/js/back_office_documents.js").read_text(encoding="utf-8")
         css = (src / "backoffice/static/backoffice/css/back_office_documents.css").read_text(encoding="utf-8")
         mock = """
-        let posts = 0, creations = 0, refreshes = 0, holdVerification=false, releaseVerification;
+        let posts = 0, creations = 0, refreshes = 0, deletions=0, holdVerification=true, releaseVerification;
         history.replaceState(null,'','#documents/templates/1');
         const template = {id:1,nom:'Projet d’arrêté',nature:'Arrêté directeur',
             chemin_relatif:'test.docx',destination_relative:'',nom_fichier:'',configuration_complete:false,configuration_errors:{destination_relative:['Vide'],nom_fichier:['Vide']},actif:true,demarches:[],demarche_ids:[],id_nature:3,rapport:null,
             date_verification:null,verification_url:'/verifier/',edition_url:'/enregistrer/'};
         window.fetch = async (url, options = {}) => {
+            if(url.includes('/supprimer/')) {
+                if(options.method==='POST') {
+                    if(options.body.get('csrfmiddlewaretoken')!=='token-test' || options.body.get('confirmation')!=='confirmation-test') throw Error('Suppression non protegee');
+                    deletions++;return new Response(JSON.stringify({supprime:true}),{headers:{'Content-Type':'application/json'}});
+                }
+                return new Response(JSON.stringify({nom:'Nouveau modèle',confirmation:'confirmation-test',balises:[
+                    {code:'form.commune',libelle:'Commune',type:'Connue formulaire'},
+                    {code:'texte',libelle:'Texte',type:'À renseigner'}]}),{headers:{'Content-Type':'application/json'}});
+            }
             if(url==='/back-office/documents/templates/1/obligation/') {
                 if(options.body.get('code')!=='dossier.numero' || options.headers['X-CSRFToken']!=='token-test') throw new Error('Regle incorrecte');
                 const required=options.body.get('required')==='true';
@@ -80,6 +89,10 @@ class DocumentsInterfaceTests(SimpleTestCase):
                 document.querySelector('[data-panel]').hidden = false;
                 await attendre(()=>document.querySelector('[data-documents-liste] button'));
                 if(document.querySelector('[data-document-fiche]').hidden || !document.querySelector('[data-document-nom]').textContent.includes('Projet')) throw new Error('Fiche non restaurée depuis URL');
+                await attendre(()=>typeof releaseVerification==='function');
+                if(document.querySelector('[data-panel]').getAttribute('aria-busy')==='true') throw new Error('Catalogue blocked by background analysis');
+                releaseVerification();holdVerification=false;
+                await attendre(()=>document.querySelectorAll('[data-documents-liste] button').length>=3);
                 document.querySelector('[data-document-refresh]').click();
                 await attendre(()=>refreshes===1 && !document.querySelector('[data-document-refresh]').disabled);
                 if(document.querySelector('[data-documents-status]').textContent) throw new Error('Message inutile apres actualisation');
@@ -229,6 +242,18 @@ class DocumentsInterfaceTests(SimpleTestCase):
                 if(document.querySelector('[data-document-informations] .is-invalid')) throw new Error('Nature vide signalée en erreur');
                 document.querySelector('[data-document-retour]').click();
                 if(!document.querySelector('[data-documents-liste]').textContent.includes('Nouveau modèle')) throw new Error('Nouveau template absent du catalogue');
+                location.hash='documents/templates/4';
+                await attendre(()=>!document.querySelector('[data-document-fiche]').hidden);
+                document.querySelector('[data-document-edit]').click();
+                await attendre(()=>!edition.hidden);
+                const remove=edition.querySelector('[data-document-delete]');
+                if(remove.hidden) throw Error('Suppression absente en edition');
+                let confirmation='';window.confirm=text=>{confirmation=text;return false;};remove.click();
+                await attendre(()=>confirmation && !remove.disabled);
+                if(!confirmation.includes('form.commune') || !confirmation.includes('(Connue formulaire)') || !confirmation.includes('(À renseigner)') || deletions) throw Error('Liste ou annulation incorrecte');
+                window.confirm=()=>true;remove.click();
+                await attendre(()=>deletions===1 && location.hash==='#documents/templates');
+                if(document.querySelector('[data-documents-liste]').textContent.includes('Nouveau modèle')) throw Error('Template supprime encore liste');
                 result.textContent='DOCUMENTS_OK';
             } catch(error) { result.textContent=error.stack; }
         });

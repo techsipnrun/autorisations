@@ -19,7 +19,7 @@ class BalisesInterfaceTests(SimpleTestCase):
         mock="""
         history.replaceState(null,'','#documents/balises/nouvelle?code=projet.commune&template=1');
         let saved=null, reads=0;
-        const payload={balises:[{id:43,code:'projet.inactive',libelle:'Balise inactive',actif:false,erreurs:[],mode:'A_RENSEIGNER'}],proprietes:[{categorie:'Dossier',code:'dossier.numero',nom:'Numéro du dossier'}],
+        const payload={balises:[{id:43,code:'projet.inactive',libelle:'Balise inactive',actif:false,erreurs:[],mode:'A_RENSEIGNER'}],proprietes:[{categorie:'Dossier',code:'dossier.numero',nom:'Numéro du dossier'},{categorie:'Avis',code:'avis.cs',nom:'Avis du CS'},{categorie:'Avis',code:'avis.reponse_cs',nom:'Reponse du CS'}],
             types:[{code:'TEXT',nom:'Texte'},{code:'INTEGER',nom:'Entier'},{code:'LIST',nom:'Liste répétable (texte)'}],demarches:[{id:14,nom:'Test'},{id:99,nom:'Autre'}],
             templates:[{id:1,nom:'Template Test',demarche_ids:[14],balise_codes:['projet.commune']},
                 {id:2,nom:'Template global',demarche_ids:[],balise_codes:['projet.inactive']},
@@ -49,6 +49,7 @@ class BalisesInterfaceTests(SimpleTestCase):
                 await wait(()=>reads===1 && !document.querySelector('[data-balise-detail]').hidden);
                 const form=document.querySelector('[data-balise-form]');
                 if(!form.elements.source_propriete.querySelector('optgroup[label="Dossier"] option[value="dossier.numero"]')) throw new Error('Categorie AGIDA absente');
+                if(form.elements.source_propriete.querySelectorAll('optgroup[label="Avis"] option').length!==2) throw new Error('Categorie Avis absente ou incomplete');
                 const initialFilter=document.querySelector('[data-balises-source]');
                 if(initialFilter.value!=='AGIDA') throw new Error('Filtre AGIDA absent par defaut');
                 initialFilter.value='';initialFilter.dispatchEvent(new Event('change'));

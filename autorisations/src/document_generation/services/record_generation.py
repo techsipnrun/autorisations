@@ -75,4 +75,6 @@ class RecordGenerationService:
                 logger.exception('Nettoyage du fichier non enregistré impossible : %s', output['path'])
                 raise DocumentOutputError('Enregistrement BDD impossible. Le fichier peut subsister sur le NAS ; contactez l’administrateur.') from exc
             raise DocumentOutputError('Enregistrement BDD impossible. Le fichier créé a été supprimé ; aucune génération n’a été enregistrée.') from exc
+        logger.info('Document genere dossier=%s template=%s document=%s user=%s',
+                    dossier.pk, template.pk, document.pk, user.pk)
         return output

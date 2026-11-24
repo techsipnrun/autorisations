@@ -1,0 +1,28 @@
+{% load static %}
+                {% if fiche_suivi_info %}
+                    <div class="groupe-instructeur-info fiche-suivi-info" {% if fiche_suivi_info.actualisable %}data-tracking-refresh-url="{% url 'document_generation:check_tracking_refresh' num_dossier=dossier.numero %}"{% endif %}>
+                        <h3>Fiche de suivi</h3>
+                        <div class="fiche-suivi-document-row">
+                            <img src="{% static fiche_suivi_info.icone %}" alt="" width="20" height="20">
+                            {% include 'instruction/refacto/file_hover_preview.html' with fichier_emplacement=fiche_suivi_info.emplacement fichier_titre=fiche_suivi_info.nom download_icon_only=True preview_first=True tracking_replace=fiche_suivi_info.peut_remplacer copy_path=fiche_suivi_info.chemin %}
+                        </div>
+                        {% if fiche_suivi_info.peut_remplacer %}
+                            <form id="fiche-suivi-remplacement" class="fiche-suivi-remplacement-form" method="post" enctype="multipart/form-data" action="{% url 'document_generation:replace_tracking_pdf' num_dossier=dossier.numero %}" hidden>
+                                {% csrf_token %}
+                                <label for="nouvelle-fiche-suivi" class="fiche-suivi-form-titre">Remplacer le PDF signé</label>
+                                <p id="fiche-suivi-remplacement-aide" class="fiche-suivi-form-aide">Choisissez la nouvelle version. Le précédent PDF sera conservé dans Work.</p>
+                                <input id="nouvelle-fiche-suivi" type="file" name="fiche_suivi_signee" accept=".pdf,application/pdf" aria-describedby="fiche-suivi-remplacement-aide" required>
+                                <div class="fiche-suivi-form-actions">
+                                    <button type="button" class="fiche-suivi-form-annuler" onclick="this.closest('form').hidden=true; document.querySelector('.fiche-suivi-remplacer').setAttribute('aria-expanded','false')">Annuler</button>
+                                    <button type="submit" class="fiche-suivi-form-confirmer">Remplacer le PDF</button>
+                                </div>
+                            </form>
+                        {% endif %}
+                    </div>
+                {% elif fiche_suivi_pending %}
+                    <div class="groupe-instructeur-info fiche-suivi-info" data-tracking-pending data-tracking-refresh-url="{% url 'document_generation:check_tracking_refresh' num_dossier=dossier.numero %}" role="status">
+                        <h3>Fiche de suivi</h3>
+                        <span>Préparation de la nouvelle fiche…</span>
+                    </div>
+                {% endif %}
+

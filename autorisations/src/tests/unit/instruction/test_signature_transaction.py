@@ -26,8 +26,15 @@ class SignatureTransactionTests(SimpleTestCase):
                 self.assertEqual(records.create.call_args.kwargs['description'],'FERRAND Paul')
 
     def test_failures_after_document_save_escape_atomic_block(self):
-        for failure in ('role', 'action', 'step', None):
-            with self.subTest(failure=failure), ExitStack() as stack:
+        for failure, suivi in [(f, s) for f in ('role', 'action', 'step', None) for s in (False, True)]:
+            with self.subTest(failure=failure, suivi=suivi), ExitStack() as stack:
+                stack.enter_context(patch.object(view, 'fiche_suivi_active', return_value=suivi))
+                validate_suivi = stack.enter_context(patch.object(view.tracking_cycle, 'validate_signed_upload', return_value=b'pdf'))
+                prepare_suivi = stack.enter_context(patch.object(view.tracking_cycle, 'prepare_signature', return_value='token'))
+                confirm_suivi = stack.enter_context(patch.object(view.tracking_cycle, 'confirm_signature'))
+                stack.enter_context(patch('document_generation.services.tracking_queue.request_sync'))
+                fiches = stack.enter_context(patch('autorisations.models.models_generation.FicheSuivi.objects'))
+                fiches.filter.return_value.first.return_value = SimpleNamespace(pk=9)
                 names = ('get_dossier_or_redirect', 'get_instructeur_or_redirect', 'get_type_acte',
                          'get_projets_work_manquants', 'Document', 'DocumentStatut', 'DocumentFormat',
                          'Dossier', 'DossierSignataire', 'DossierEnvoiActe', 'get_object_or_404',
@@ -71,6 +78,16 @@ class SignatureTransactionTests(SimpleTestCase):
                 self.assertTrue(mocks['ecrire_file_sur_nas'].call_args.kwargs['exclusive'])
                 if not failure:
                     self.assertTrue(step.call_args.kwargs['notify_after_commit'])
+                if suivi:
+                    prepare_suivi.assert_called_once_with(9, b'pdf')
+                    if failure:
+                        confirm_suivi.assert_not_called()
+                    else:
+                        confirm_suivi.assert_called_once_with(9, 'token', user=request.user)
+                else:
+                    validate_suivi.assert_not_called()
+                    prepare_suivi.assert_not_called()
+                    confirm_suivi.assert_not_called()
 
     def test_notification_waits_for_commit(self):
         dossier = Mock()

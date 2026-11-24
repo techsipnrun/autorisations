@@ -6,6 +6,7 @@ from pathlib import Path, PurePosixPath
 from dotenv import dotenv_values
 
 from django.conf import settings
+from django.core import signing
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, OperationalError, ProgrammingError, transaction
@@ -13,7 +14,8 @@ from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils import timezone
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_GET, require_POST, require_http_methods
+from django.db.models.deletion import RestrictedError, ProtectedError
 
 from autorisations.models.models_generation import DocumentTemplate, Balise, TemplateBalise
 from autorisations.models.models_documents import DocumentNature
@@ -28,9 +30,12 @@ def verifier_acces(request):
 
 
 def serialiser(template):
+    from document_generation.services.tracking_queue import enabled
     configuration_errors = template.erreurs_configuration()
     return {
         "id": template.pk, "nom": template.nom,
+        "usage": template.usage, "sources_suivi": template.sources_suivi,
+        "fiche_suivi_enabled": enabled(),
         "nature": template.id_nature.nature if template.id_nature_id else "", "chemin_relatif": template.chemin_relatif,
         "actif": template.actif,
         "destination_relative": template.destination_relative,
@@ -50,7 +55,40 @@ def serialiser(template):
 
 
 def erreur_schema():
-    return JsonResponse({"erreur": "Tables de génération inaccessibles. Vérifiez les scripts jusqu’à 0030_obligation_par_template.sql et les droits."}, status=503)
+    return JsonResponse({"erreur": "Tables de génération inaccessibles. Vérifiez les scripts jusqu’à 0037_catalogue_tags.sql et les droits."}, status=503)
+
+
+@login_required
+@require_http_methods(['GET', 'POST'])
+def supprimer(request, template_id):
+    verifier_acces(request)
+    try:
+        with transaction.atomic():
+            template = get_object_or_404(DocumentTemplate.objects.select_for_update(), pk=template_id)
+            local = list(Balise.objects.select_for_update().filter(
+                id_template=template, source__in=[Balise.Source.FORMULAIRE, Balise.Source.MANUELLE]).order_by('code', 'pk'))
+            rows = [{'id': b.pk, 'code': b.code, 'libelle': b.libelle,
+                     'type': 'Connue formulaire' if b.source == Balise.Source.FORMULAIRE else 'À renseigner'} for b in local]
+            snapshot = {'template': template_id, 'nom': template.nom, 'balises': rows}
+            if request.method == 'GET':
+                return JsonResponse({**snapshot, 'confirmation': signing.dumps(snapshot, salt='supprimer-template')})
+            try:
+                confirmed = signing.loads(request.POST.get('confirmation', ''), salt='supprimer-template', max_age=900)
+            except signing.BadSignature:
+                return JsonResponse({'erreur': 'Confirmation absente ou expirée. Relancez la suppression.'}, status=409)
+            if confirmed != snapshot:
+                return JsonResponse({'erreur': 'Le template ou ses balises ont changé. Relancez la suppression pour vérifier la liste.'}, status=409)
+            # Préserver les définitions globales même si un ancien rattachement
+            # incorrect les fait encore pointer sur ce template.
+            Balise.objects.filter(id_template=template).exclude(pk__in=[b.pk for b in local]).update(id_template=None)
+            template.delete()  # Cascade des balises locales et des associations ; aucun accès NAS.
+        return JsonResponse({'supprime': True, 'balises_supprimees': len(rows)})
+    except (RestrictedError, ProtectedError):
+        return JsonResponse({'erreur': 'Ce template est lié à des réservations de numéro ou à des données protégées et ne peut pas être supprimé. Vous pouvez le désactiver.'}, status=409)
+    except IntegrityError:
+        return JsonResponse({'erreur': 'Des données référencent encore ce template. Suppression annulée.'}, status=409)
+    except (OperationalError, ProgrammingError):
+        return erreur_schema()
 
 
 @login_required
@@ -166,6 +204,8 @@ def options_edition(request):
         prefix = "//" if nas_root.startswith("//") else "/" if nas_root.startswith("/") else ""
         nas_root = prefix + "/".join(part for part in nas_root.split("/") if part) + "/"
     today = timezone.localdate()
+    from document_generation.services.catalogue_sources import AGIDA_PROPERTIES
+    from document_generation.services.tracking_configuration import DEFAULT_SOURCES
     try:
         definitions = catalogue_balises()
     except (ProgrammingError, OperationalError):
@@ -174,6 +214,9 @@ def options_edition(request):
         "nas_root": nas_root,
         "filename_date": {"year": str(today.year), "day": today.strftime("%d-%m-%y")},
         "balises_catalogue": definitions,
+        "sources_suivi_defaut": DEFAULT_SOURCES,
+        "informations_agida": [{'code': code, 'nom': info.label, 'categorie': info.category, 'description': info.description}
+                               for code, info in AGIDA_PROPERTIES.items()],
         "natures": [{"id": nature.pk, "nom": nature.nature} for nature in DocumentNature.objects.order_by("nature")],
         "demarches": [{"id": demarche.pk, "nom": demarche.type} for demarche in Demarche.objects.order_by("type", "numero")],
     })

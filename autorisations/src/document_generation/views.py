@@ -63,7 +63,7 @@ def _dossier_context(request, num_dossier):
 
 def _work_context(request, num_dossier, template_id):
     dossier = _dossier_context(request, num_dossier)
-    template = get_object_or_404(DocumentTemplate, pk=template_id, actif=True)
+    template = get_object_or_404(DocumentTemplate, pk=template_id, actif=True, usage=DocumentTemplate.Usage.CLASSIQUE)
     selected = request.GET.get("demarche", dossier.id_demarche_id)
     try:
         selected = int(selected)
@@ -84,7 +84,7 @@ def dossier_generation(request, num_dossier):
         raise Http404 from None
     selected = dossier.id_demarche if selected_id == dossier.id_demarche_id else get_object_or_404(Demarche, pk=selected_id)
     demarches = Demarche.objects.exclude(type__isnull=True).exclude(type="").order_by("type", "numero")
-    candidates = DocumentTemplate.objects.filter(actif=True, rapport_validation__valide=True).filter(
+    candidates = DocumentTemplate.objects.filter(actif=True, usage=DocumentTemplate.Usage.CLASSIQUE, rapport_validation__valide=True).filter(
         Q(demarches=selected) | Q(demarches__isnull=True)
     ).distinct().order_by("nom")
     templates = [template for template in candidates if not template.erreurs_configuration()]
@@ -178,6 +178,11 @@ def generer_document(request, num_dossier, template_id, _shell=None, _work=None)
         dossier._generation_number = number_reservation.numero if number_reservation else None
         filename_values = filename_editor_context(filename_pattern, dossier, dossier._generation_number, numbering_kind=numbering_kind)
         prepared = DocumentPreparationService().prepare(dossier, template)
+        from .services.known_values import refresh_known_submission
+        submitted = refresh_known_submission(prepared['balises'], prepared['known_context'], submitted, on_arrival=request.method == 'GET')
+        if submitted is not None:
+            known_edited = submitted.get('edit_known') == '1'
+            known_edit_groups = {key for key in ('agida', 'formulaire') if submitted.get(f'edit_known_{key}', '1') == '1' and known_edited}
         rows, errors = [row for row in prepared['known_rows'] if row['code'] != 'document.numero'], list(prepared["errors"])
         if not errors:
             from .services.validation import ABSENT
@@ -333,7 +338,7 @@ def generer_document(request, num_dossier, template_id, _shell=None, _work=None)
 
     if request.method == 'POST':
         values = {name: values for name, values in request.POST.lists()
-                  if name.startswith(('balise_', 'known-balise_', 'edit_known_')) or name in ('edit_known','number_selection')}
+                  if name.startswith(('balise_', 'known-balise_', 'edit_known_', 'known_origin_')) or name in ('edit_known','number_selection','known_values_version')}
         keep_number = not (action == 'generate_file' and generated_file and not generation_error)
         if not keep_number:
             values.pop('number_selection', None)
@@ -396,6 +401,10 @@ def download_generated(request, num_dossier, generation_id):
     dossier = _dossier_context(request, num_dossier)
     generation = get_object_or_404(DocumentGeneration.objects.select_related('id_document'),
                                    pk=generation_id, id_dossier=dossier)
+    if generation.id_template_id and generation.id_template.usage == 'fiche_suivi':
+        from .services.tracking_queue import enabled
+        if not enabled():
+            raise Http404('La fonctionnalité Fiche de suivi est désactivée.')
     try:
         buffer = read_generated_document(generation.id_document)
     except DocumentOutputError as exc:

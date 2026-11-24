@@ -37,6 +37,18 @@ class HistoryFilesTests(SimpleTestCase):
         with patch.object(files, 'resolve_destination', return_value=('//nas/dev/', ['Nouveau', 'Work'], '//nas/dev/Nouveau/Work')):
             self.assertEqual(files.candidate_folders(row, object()), ['Test/Work/', 'Nouveau/Work/'])
 
+    def test_candidates_mark_associated_files_case_insensitively(self):
+        generation=SimpleNamespace(id_document_id=7)
+        with patch.object(files, 'candidate_folders', return_value=['Test/Work/']), patch.object(
+                files, 'list_word_files', return_value=['Libre.docx', 'Pris.DOCX']), patch.object(
+                files.Document.objects, 'filter') as documents:
+            documents.return_value.exclude.return_value.values_list.return_value=['pris.docx']
+            result=files.candidates(generation, object())
+        self.assertEqual(result[0]['files'], ['Libre.docx', 'Pris.DOCX'])
+        self.assertEqual(result[0]['associated_files'], ['Pris.DOCX'])
+        documents.assert_called_once_with(emplacement__iexact='Test/Work/')
+        documents.return_value.exclude.assert_called_once_with(pk=7)
+
     def environment(self, stack):
         self.generation=MagicMock(pk=3, id_document_id=7, template_snapshot={'document_sha256':sha256(b'original').hexdigest()}, file_corrections=[])
         self.document=MagicMock(pk=7, emplacement='Test/Work/', titre='Ancien.docx')

@@ -269,13 +269,25 @@
 #generation-form :is(.information-value dt,.information-value dd,[data-information-field] > label,.information-control) { align-self:center; }
 #generation-form .information-value dd { margin:0; min-width:0; }
 #generation-form .information-control { flex:0 1 auto; min-width:0; max-width:100%; }
+#generation-form .information-control.has-reset { display:flex; align-items:center; gap:.35rem; }
+#generation-form .information-control.has-reset > :is(input,select,textarea) { min-width:0; }
+#generation-form .known-value-reset { display:inline-flex; align-items:center; justify-content:center; flex:none; width:1.8rem; height:1.8rem; padding:.25rem; border:1px solid transparent; border-radius:5px; background:transparent; color:#496152; cursor:pointer; }
+#generation-form .known-value-reset:hover { background:#edf3ef; border-color:#cbd8d0; }
+#generation-form .known-value-reset[hidden] { display:none; }
 #generation-form .information-control :is(input,select,textarea) { max-width:100%; }
 #generation-form .information-block .information-control :is(input,select,textarea) { padding-top:.28rem; padding-bottom:.28rem; }
 #generation-form .information-help,
 #generation-form [data-information-field] > .errorlist { flex-basis:100%; margin:.2rem 0 0; }
+#generation-form [data-information-field] {
+    display:grid;
+    grid-template-columns:minmax(0,max-content) minmax(0,max-content);
+    justify-content:start;
+}
+#generation-form [data-information-field] > label { justify-self:start; }
+#generation-form [data-information-field] > .information-control { width:auto; max-width:100%; }
+#generation-form [data-information-field] > :is(.information-help,.errorlist) { grid-column:1 / -1; }
 @container (max-width:27rem) {
-    #generation-form .information-value,
-    #generation-form [data-information-field] { flex-direction:column; align-items:stretch; }
+    #generation-form .information-value { flex-direction:column; align-items:stretch; }
     #generation-form .information-control { width:100%; }
     #generation-form [data-information-field] > label,
     #generation-form .information-value dt { font-size:.85rem; line-height:1.35; }

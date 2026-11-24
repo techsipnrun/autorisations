@@ -11,10 +11,13 @@ class InformationGroupsTests(SimpleTestCase):
         missing = Balise(id=3, code='date', source='FORMULAIRE', mode='CONNUE', type='DATE', required=True)
         manual = Balise(id=4, code='texte', source='MANUELLE', mode='A_RENSEIGNER', type='TEXT')
         known_form = DynamicDocumentForm(balises=[agida, formulaire], prefix='known')
+        known_form.edit_groups = {'formulaire'}
         form = DynamicDocumentForm(balises=[missing, manual])
         groups = information_groups(form, known_form, [{'code': 'numero'}, {'code': 'commune'}])
         self.assertEqual([field.name for field in groups[0]['known_fields']], ['balise_1'])
         self.assertEqual([field.name for field in groups[1]['known_fields']], ['balise_2'])
         self.assertEqual([field.name for field in groups[1]['fields']], ['balise_3'])
         self.assertEqual([row['code'] for row in groups[1]['rows']], ['commune'])
+        self.assertTrue(groups[1]['active'])
+        self.assertFalse(groups[1]['editing'])
         self.assertEqual([field.name for field in manual_information_fields(form)], ['balise_4'])

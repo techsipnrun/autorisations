@@ -23,7 +23,8 @@ def information_groups(form, known_form, rows):
         index = sources.get(row['code'], 1 if row.get('source') == Balise.Source.FORMULAIRE else 0)
         groups[index]['rows'].append(row)
     for group in groups:
-        group['editing'] = group['key'] in getattr(known_form, 'edit_groups', set())
+        group['active'] = group['key'] in getattr(known_form, 'edit_groups', set())
+        group['editing'] = group['active'] and any(field.errors for field in group['known_fields'])
     return groups
 
 

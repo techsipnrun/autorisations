@@ -17,7 +17,7 @@
 
     <!-- CSS -->
     <link rel="stylesheet" href="{% static 'instruction/css/dossier.css' %}?v=31">
-    <link rel="stylesheet" href="{% static 'instruction/css/instruction_dossier.css' %}?v=13">
+    <link rel="stylesheet" href="{% static 'instruction/css/instruction_dossier.css' %}?v=21">
     <link rel="stylesheet" href="{% static 'instruction/css/dossier_manif_sportive.css' %}?v=3">
     <link rel="stylesheet" href="{% static 'instruction/css/formulaire_carto.css' %}">
 
@@ -42,9 +42,9 @@
     <script src="{% static 'instruction/js/partage_mails.js' %}"></script>
 
     <!-- JS commun à instruction_dossier et preinstruction_dossier -->
-    <script src="{% static 'instruction/js/dossier_commun.js' %}?v=14"></script>
+    <script src="{% static 'instruction/js/dossier_commun.js' %}?v=16"></script>
     <script src="{% static 'instruction/js/actions_dossier.js' %}?v=2" defer></script>
-    <script src="{% static 'instruction/js/document_hover_preview.js' %}?v=5" data-jszip-url="{% static 'document_generation/vendor/jszip-3.10.2.min.js' %}" data-docx-url="{% static 'document_generation/vendor/docx-preview-0.4.1.min.js' %}"></script>
+    <script src="{% static 'instruction/js/document_hover_preview.js' %}?v=7" data-jszip-url="{% static 'document_generation/vendor/jszip-3.10.2.min.js' %}" data-docx-url="{% static 'document_generation/vendor/docx-preview-0.4.1.min.js' %}"></script>
     <script src="{% static 'instruction/js/projet_acte_identique.js' %}?v=5" defer></script>
     <script src="{% static 'instruction/js/mails_dossier.js' %}?v=1" defer></script>
     <link rel="stylesheet" href="{% static 'instruction/css/dossiers_lies.css' %}?v=4">
@@ -770,6 +770,12 @@
                                 <label for="pj_validation">Joindre l’acte signé (PDF) :</label>
                                 <input type="file" name="piece_jointe" id="pj_signe" accept=".pdf" required>
                             </div>
+                            {% if fiche_suivi_enabled %}
+                                <div class="projet_acte_pj">
+                                    <label for="fiche_suivi_signee">Joindre la fiche de suivi signée (PDF) :</label>
+                                    <input type="file" name="fiche_suivi_signee" id="fiche_suivi_signee" accept=".pdf,application/pdf" required>
+                                </div>
+                            {% endif %}
                             
                             {% if rapport_ca_requis %}
                                 <div class="projet_acte_pj" id="joindre_pj_rapportCA">
@@ -1354,7 +1360,7 @@ Le Parc national de La Réunion</textarea>
                         <div class="validation-documents">            
                                 <h2>
                                     Document à publier au RAA
-                                    <a href="https://www.reunion-parcnational.fr/fr/node/add/raa" target="_blank" rel="noopener noreferrer">
+                                    <a href="https://www.reunion-parcnational.fr/node/add/raa" target="_blank" rel="noopener noreferrer">
                                         <img src="{% static 'instruction/img/lien-externe.png' %}" alt="Lien vers le RAA" title="Lien vers le recueil des actes administratifs">
                                     </a>
                                 </h2>
@@ -1898,6 +1904,8 @@ Le Parc national de La Réunion</textarea>
                     </div>
                 </div>
                 
+
+                {% include 'instruction/refacto/tracking_block.html' %}
 
                 <!-- ############################# VALIDANTS ############################# -->
                 {% if dossier.id_etape_dossier.etape == 'À valider avant signature' or dossier.id_etape_dossier.etape == "À valider avant demande d'avis" %}

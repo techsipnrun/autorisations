@@ -2,7 +2,7 @@ from django.contrib import admin, messages
 from django.core.exceptions import ValidationError
 
 from autorisations.models.models_generation import (
-    Balise, BaliseSourceChamp, DocumentTemplate, DocumentTemplateDemarche, TemplateBalise, DocumentGeneration, DocumentNumberReservation,
+    Balise, BaliseSourceChamp, DocumentTemplate, DocumentTemplateDemarche, TemplateBalise, DocumentGeneration, DocumentNumberReservation, FicheSuivi,
 )
 from .forms import BaliseConfigurationForm
 
@@ -33,8 +33,8 @@ class DocumentTemplateDemarcheInline(admin.TabularInline):
 
 @admin.register(DocumentTemplate)
 class DocumentTemplateAdmin(admin.ModelAdmin):
-    list_display = ("nom", "id_nature", "chemin_relatif", "destination_relative", "nom_fichier", "actif", "date_verification")
-    list_filter = ("actif", "id_nature")
+    list_display = ("nom", "usage", "id_nature", "chemin_relatif", "destination_relative", "nom_fichier", "actif", "date_verification")
+    list_filter = ("actif", "usage", "id_nature")
     search_fields = ("nom", "chemin_relatif")
     list_select_related = ("id_nature",)
     inlines = (DocumentTemplateDemarcheInline,)
@@ -105,3 +105,21 @@ class DocumentNumberReservationAdmin(admin.ModelAdmin):
     search_fields = ('numero','id_dossier__numero','user__username')
     list_select_related = ('id_nature','id_dossier','id_template','user')
     readonly_fields = ('id',)
+
+
+@admin.register(FicheSuivi)
+class FicheSuiviAdmin(admin.ModelAdmin):
+    list_display = ('id_dossier', 'id_template', 'statut', 'prochaine_tentative', 'derniere_reussite')
+    list_filter = ('statut', 'id_template')
+    search_fields = ('id_dossier__numero',)
+    list_select_related = ('id_dossier', 'id_template')
+    readonly_fields = tuple(field.name for field in FicheSuivi._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

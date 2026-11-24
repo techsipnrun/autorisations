@@ -4,9 +4,14 @@ from django.urls import path
 from backoffice.views import accueil, actions, avis, cartographie, demarches, nom_dossier, services, types_actes
 from backoffice.views import documents
 from backoffice.views import balises
+from backoffice.views import tags
 
 
 urlpatterns = [
+    path('back-office/documents/tags/', tags.catalogue, name='back_office_tags'),
+    path('back-office/documents/tags/creer/', tags.enregistrer, name='back_office_tag_creer'),
+    path('back-office/documents/tags/<int:tag_id>/enregistrer/', tags.enregistrer, name='back_office_tag_enregistrer'),
+    path('back-office/documents/tags/<int:tag_id>/supprimer/', tags.supprimer, name='back_office_tag_supprimer'),
     path('back-office/types-actes/rapport-ca/nommage/', types_actes.enregistrer_nommage_rapport_ca, name='back_office_nommage_rapport_ca'),
     path("back-office/documents/balises/", balises.catalogue, name="back_office_balises"),
     path("back-office/documents/balises/creer/", balises.enregistrer, name="back_office_balise_creer"),
@@ -17,6 +22,7 @@ urlpatterns = [
     path("back-office/documents/templates/options/", documents.options_edition, name="back_office_template_options"),
     path("back-office/documents/templates/creer/", documents.enregistrer, name="back_office_template_creer"),
     path("back-office/documents/templates/<int:template_id>/enregistrer/", documents.enregistrer, name="back_office_template_enregistrer"),
+    path("back-office/documents/templates/<int:template_id>/supprimer/", documents.supprimer, name="back_office_template_supprimer"),
     path("back-office/documents/templates/", documents.catalogue, name="back_office_templates"),
     path("back-office/documents/templates/<int:template_id>/verifier/", documents.verifier, name="back_office_template_verifier"),
     path("back-office/documents/templates/<int:template_id>/obligation/", documents.enregistrer_obligation, name="back_office_template_obligation"),

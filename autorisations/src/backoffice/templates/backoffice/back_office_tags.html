@@ -1,0 +1,24 @@
+<section class="back-office-panel bo-documents" data-panel="tags" data-tags-url="{% url 'back_office_tags' %}" hidden>
+    <header class="back-office-panel-header">
+        <p class="back-office-eyebrow">Back Office · Documents · Tags</p><h1>Tags Word</h1>
+        <p>Associez les contrôles de contenu Word aux informations AGIDA.</p>
+        <p><em>Un tag désigne un "controle de contenu" dans Word, il est lié à une information connue par AGIDA. Plusieurs tags ne peuvent pas utiliser la même source.</em></p>
+    </header>
+    <div class="bo-documents-toolbar" data-tags-toolbar>
+        <label>Rechercher un tag<input type="search" data-tags-search placeholder="Nom, libellé ou information AGIDA…"></label>
+        <button type="button" data-tag-new class="bo-documents-primary">Ajouter un tag</button>
+    </div>
+    <p data-tags-status role="status" aria-live="polite"></p>
+    <div class="bo-documents-liste" data-tags-list></div>
+    <form data-tag-form class="bo-documents-edition" style="max-width:42rem" hidden>
+        {% csrf_token %}
+        <button type="button" data-tag-back class="bo-documents-retour">← Tous les tags</button>
+        <h2 data-tag-heading>Nouveau tag</h2>
+        <label>Nom du tag *<input name="code" required maxlength="200" pattern="[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*"><small>Correspond à la balise interne du contrôle de contenu dans Word.</small></label>
+        <label>Libellé *<input name="libelle" required maxlength="200"></label>
+        <label>Information AGIDA *<select name="source_propriete" required></select></label>
+        <p data-tag-description></p>
+        <div class="bo-balise-impact" data-tag-impact></div>
+        <div class="bo-documents-edition-actions"><button type="button" class="bo-document-delete" data-tag-delete hidden>Supprimer</button><button type="button" data-tag-cancel>Annuler</button><button type="submit" class="bo-documents-primary">Enregistrer</button></div>
+    </form>
+</section>

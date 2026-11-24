@@ -239,7 +239,7 @@ class DocumentsBackofficeTests(SimpleTestCase):
 
     def test_formulaire_ne_permet_pas_edition_du_rapport(self):
         from document_generation.forms import DocumentTemplateForm
-        self.assertEqual(set(DocumentTemplateForm.base_fields), {"nom", "id_nature", "chemin_relatif", "actif", "demarches", "destination_relative", "nom_fichier"})
+        self.assertEqual(set(DocumentTemplateForm.base_fields), {"nom", "id_nature", "chemin_relatif", "actif", "demarches", "destination_relative", "nom_fichier", "usage", "sources_suivi"})
         form = DocumentTemplateForm()
         self.assertTrue(form.fields["destination_relative"].required)
         self.assertTrue(form.fields["nom_fichier"].required)

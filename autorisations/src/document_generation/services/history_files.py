@@ -78,7 +78,11 @@ def candidates(generation, dossier):
     result = []
     for folder in candidate_folders(generation, dossier):
         try:
-            result.append({'destination': folder, 'files': list_word_files(folder)})
+            filenames = list_word_files(folder)
+            associated = {title.casefold() for title in Document.objects.filter(
+                emplacement__iexact=folder).exclude(pk=generation.id_document_id).values_list('titre', flat=True)}
+            result.append({'destination': folder, 'files': filenames,
+                           'associated_files': [name for name in filenames if name.casefold() in associated]})
         except (OSError, SMBException, DocumentOutputError, ValueError):
             result.append({'destination': folder, 'files': [], 'error': 'Dossier introuvable ou inaccessible.'})
     return result

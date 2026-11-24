@@ -45,7 +45,7 @@ document.addEventListener('DOMContentLoaded',()=>{
         select.replaceChildren();const empty=node('option',placeholder);empty.value='';select.append(empty);
         const groups=new Map();
         if(rows.some(row=>row.categorie)) {
-            for(const category of ['Année','Date','Dossier','Document','Pétitionnaire']) {
+            for(const category of new Set(rows.map(row=>row.categorie).filter(Boolean))) {
                 if(!rows.some(row=>row.categorie===category)) continue;
                 const group=document.createElement('optgroup');group.label=category;groups.set(category,group);select.append(group);
             }

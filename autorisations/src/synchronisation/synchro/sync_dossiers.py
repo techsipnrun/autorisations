@@ -150,3 +150,6 @@ def sync_dossiers(dossiers_list, demarche_number, un_seul_doss=False, dico_notif
 
         sync_messages(doss['messages'], id_dossier)
         sync_demandes(doss['demandes'], id_dossier)
+        # Une réception complète ne doit jamais attendre une opération SMB/Word.
+        from document_generation.services.tracking_queue import notify_after_commit
+        notify_after_commit(id_dossier, existing_only=False)

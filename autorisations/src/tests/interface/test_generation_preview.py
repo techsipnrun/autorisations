@@ -33,6 +33,7 @@ class GenerationPreviewInterfaceTests(SimpleTestCase):
             'resolved_balises':[{'code':'dossier.numero','libelle':agida.libelle,'value':'123'},
                                 {'code':'form.commune','libelle':source.libelle,'value':'Saint-Paul'}],
             'dossier':SimpleNamespace(numero=123),'document_template':SimpleNamespace(nom='Test'),
+            'generation_conditions':{'rules':{'form.date':['value','form.commune']},'values':{'form.commune':'Saint-Paul'}},
         })
         src=Path(__file__).resolve().parents[2]
         css='\n'.join((src/f'document_generation/static/document_generation/css/{name}.css').read_text(encoding='utf-8') for name in ['generation_form','generation_fields'])
@@ -47,7 +48,12 @@ class GenerationPreviewInterfaceTests(SimpleTestCase):
             if(!blocks[1].classList.contains('has-missing-information') || !blocks[2].classList.contains('has-missing-information')) throw Error('Missing border absent');
             if(blocks[0].classList.contains('has-missing-information')) throw Error('Filled block orange');
             const field=form.elements.balise_3;if(!blocks[1].contains(field)) throw Error('Missing source in manual block');
+            if(!blocks[1].querySelector('[data-known-editor]').hidden || field.matches(':disabled')) throw Error('Empty field requires edit mode');
+            if(field.closest('.field').previousElementSibling?.querySelector('[data-code]')?.dataset.code!=='form.commune') throw Error('Read-mode conditional field not below controller');
+            if(field.getBoundingClientRect().left<=field.closest('.field').querySelector('label').getBoundingClientRect().left) throw Error('Date input not to right of label');
             field.value='2026-11-18';field.dispatchEvent(new Event('input',{bubbles:true}));
+            field.dispatchEvent(new FocusEvent('focusout',{bubbles:true}));
+            if(!field.closest('[data-known-editor]')?.hidden || blocks[1].querySelector('[data-information-value][data-code="form.date"]').textContent!=='18/11/2026') throw Error('Filled field not locked into read mode');
             if(blocks[1].classList.contains('has-missing-information')) throw Error('Border not cleared');
             const row=blocks[0].querySelector('.information-value');
             const label=row.querySelector('dt').getBoundingClientRect(),value=row.querySelector('dd').getBoundingClientRect();
@@ -56,6 +62,8 @@ class GenerationPreviewInterfaceTests(SimpleTestCase):
             blocks[1].querySelector('.edit-known').click();
             if(!blocks[0].querySelector('[data-known-editor]').hidden || blocks[0].querySelector('[data-known-display]').hidden) throw Error('AGIDA editing changed with formulaire');
             const source=form.elements['known-balise_2'];source.value='Saint-Denis';
+            if(field.closest('.field').previousElementSibling!==source.closest('.field')) throw Error('Conditional field not below controller');
+            if(!(field.closest('.field').compareDocumentPosition(blocks[1].querySelector('.known-edit-footer')) & Node.DOCUMENT_POSITION_FOLLOWING)) throw Error('Conditional field below edit footer');
             const sourceRow=source.closest('.field'),sourceLabel=sourceRow.querySelector('label');
             if(innerWidth>900) {
                 sourceLabel.style.maxWidth='110px';sourceLabel.textContent='Un libelle suffisamment long sur plusieurs lignes :';
@@ -66,6 +74,32 @@ class GenerationPreviewInterfaceTests(SimpleTestCase):
             blocks[1].querySelector('[data-known-save]').click();
             if(new FormData(form).has('known-balise_1')) throw Error('Unedited AGIDA submitted');
             if(!blocks[1].querySelector('[data-known-display]').textContent.includes('Saint-Denis')) throw Error('Edit source lost');
+            blocks[1].querySelector('.edit-known').click();
+            const reset=source.closest('.information-control').querySelector('[data-known-reset]');
+            if(!reset || reset.hidden || reset.title!=='Rétablir la valeur par défaut') throw Error('Reset missing for changed value');
+            if(!blocks[0].querySelector('[data-known-reset]').hidden) throw Error('Reset visible on unchanged value');
+            reset.click();
+            if(source.value!=='Saint-Paul' || !reset.hidden) throw Error('Default not restored');
+            blocks[1].querySelector('[data-known-cancel]').click();
+            if(source.value!=='Saint-Denis') throw Error('Cancel lost saved value');
+            source.dataset.defaultValue='';source.dispatchEvent(new Event('change',{bubbles:true}));
+            if(!reset.hidden) throw Error('Reset shown for empty original default');
+            form.elements.balise_4.value='Commentaire';form.elements.balise_4.dispatchEvent(new Event('input',{bubbles:true}));
+            if(document.querySelector('[data-requires-valid-form]').disabled) throw Error('Filled form blocked before conditional test');
+            blocks[1].querySelector('.edit-known').click();
+            const editorOrder=[...blocks[1].querySelector('[data-known-editor] .known-fields-grid').children]
+                .map(row=>row.querySelector('[data-balise-code]')?.dataset.baliseCode).filter(Boolean);
+            field.value='';field.dispatchEvent(new Event('input',{bubbles:true}));
+            blocks[1].querySelector('[data-known-save]').click();
+            if(!blocks[1].querySelector('[data-known-editor]').hidden || field.closest('.field').hidden) throw Error('Cannot close editor with active required conditional field empty');
+            if(!document.querySelector('[data-requires-valid-form]').disabled) throw Error('Generation allowed with required conditional field empty');
+            const readOrder=[...blocks[1].querySelector('[data-known-display] .known-fields-grid').children]
+                .filter(row=>!row.hidden).map(row=>row.querySelector('[data-balise-code]')?.dataset.baliseCode || row.querySelector('[data-code]')?.dataset.code).filter(Boolean);
+            if(JSON.stringify(readOrder)!==JSON.stringify(editorOrder)) throw Error('Field order changed after clearing and saving');
+            if(field.closest('.field').previousElementSibling?.querySelector('[data-code]')?.dataset.code!=='form.commune') throw Error('Read-mode position lost after save');
+            blocks[1].querySelector('.edit-known').click();source.required=true;source.value='';source.dispatchEvent(new Event('input',{bubbles:true}));
+            blocks[1].querySelector('[data-known-save]').click();
+            if(!blocks[1].querySelector('[data-known-editor]').hidden || !document.querySelector('[data-requires-valid-form]').disabled) throw Error('Required nonconditional field blocks close or allows generation');
             result.textContent='GROUPS_OK';
         } catch(error) {result.textContent=error.stack;}
         </script>'''

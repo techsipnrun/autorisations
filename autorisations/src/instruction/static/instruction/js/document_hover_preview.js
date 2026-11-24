@@ -30,6 +30,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const host=frame.contentDocument.getElementById('word');
         await window.docx.renderAsync(blob,host,null,{useBase64URL:true,renderAltChunks:false,ignoreLastRenderedPageBreak:false});
         await frame.contentDocument.fonts.ready;
+        const firstPage = host.querySelector('section.docx');
+        if (firstPage?.offsetHeight) popover.dataset.pageRatio = String(firstPage.offsetWidth / firstPage.offsetHeight);
         const fit=()=>{
             const width=Math.max(0,...[...host.querySelectorAll('section.docx')].map(page=>page.offsetWidth))+24;
             if(width>24) {host.style.width=width+'px';host.style.zoom=String(Math.min(1,frame.contentDocument.documentElement.clientWidth/width));}
@@ -47,11 +49,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const positionPreview = (trigger, popover, bridge) => {
         const margin = 12;
+        const bottomGap = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
         const navbar = document.querySelector(".navigation_header");
         const topLimit = Math.max(margin, (navbar?.getBoundingClientRect().bottom || 0) + margin);
-        const availableHeight = Math.max(0, window.innerHeight - topLimit - margin);
-        const previewHeight = Math.min(650, window.innerHeight * 0.7, availableHeight);
+        const availableHeight = Math.max(0, window.innerHeight - topLimit - bottomGap);
+        const ratio = Number(popover.dataset.pageRatio) || (210 / 297);
+        const previewWidth = Math.min(availableHeight * ratio, window.innerWidth - 2 * margin);
+        const previewHeight = Math.min(availableHeight, previewWidth / ratio);
 
+        popover.style.width = `${previewWidth}px`;
         popover.style.height = `${previewHeight}px`;
         popover.style.maxHeight = `${availableHeight}px`;
 
@@ -65,8 +71,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         left = Math.max(margin, Math.min(left, window.innerWidth - popoverRect.width - margin));
 
-        let top = triggerRect.top + triggerRect.height / 2 - popoverRect.height / 2;
-        top = Math.max(topLimit, Math.min(top, window.innerHeight - popoverRect.height - margin));
+        const top = topLimit;
 
         popover.style.left = `${left}px`;
         popover.style.top = `${top}px`;
@@ -129,6 +134,7 @@ document.addEventListener("DOMContentLoaded", () => {
             try {
                 if(previewType === 'docx') {
                     await renderWord(previewUrl,popover);
+                    positionPreview(trigger, popover, bridge);
                     previewLoaded=true;
                     return;
                 }
@@ -141,8 +147,11 @@ document.addEventListener("DOMContentLoaded", () => {
                     if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
                     const pdfBlob = await response.blob();
+                    const ratio = Number(response.headers.get('X-Document-Aspect-Ratio'));
+                    if (ratio > 0 && Number.isFinite(ratio)) popover.dataset.pageRatio = String(ratio);
+                    positionPreview(trigger, popover, bridge);
                     previewElement = document.createElement("embed");
-                    previewElement.src = URL.createObjectURL(pdfBlob);
+                    previewElement.src = URL.createObjectURL(pdfBlob) + '#view=Fit';
                     previewElement.type = "application/pdf";
                     previewElement.title = "Aperçu PDF";
                 } else {

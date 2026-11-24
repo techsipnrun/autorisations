@@ -6,7 +6,7 @@
     </header>
     <div class="bo-documents-toolbar" data-documents-toolbar>
         <label>Rechercher un modèle<input type="search" data-documents-recherche placeholder="Nom, code ou nature…"></label>
-        <label>État<select data-documents-filtre><option value="">Tous les templates</option><option value="actif">Actifs</option><option value="inactif">Inactifs</option></select></label>
+        <label>État<select data-documents-filtre><option value="">Tous les templates</option><option value="actif" selected>Actifs</option><option value="inactif">Inactifs</option></select></label>
         <label>Statut<select data-documents-statut><option value="">---</option><option value="a_corriger">À corriger</option><option value="valide">Valide</option></select></label>
         <label>Démarche concernée<select data-documents-demarche><option value="">---</option></select></label>
         <button type="button" data-document-new class="bo-documents-primary">Ajouter un template</button>
@@ -15,12 +15,13 @@
     <p data-documents-status role="status" aria-live="polite" class="bo-documents-status"></p>
     <div data-documents-liste class="bo-documents-liste"></div>
     <article data-document-fiche hidden>
+        <p data-document-suivi-disabled class="bo-documents-suivi-disabled" role="status" hidden>Fiche de suivi désactivée : FICHE_SUIVI_ENABLED n’est pas défini à true. Aucun affichage sur le dossier, création ni actualisation automatique.</p>
         <button type="button" data-document-retour class="bo-documents-retour" aria-label="Revenir à la liste des templates">
             <span class="bo-documents-retour-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 5-7 7 7 7M5 12h14"/></svg></span>
             <span>Tous les templates</span>
         </button>
         {% load static %}
-        <div class="bo-documents-detail-heading"><div><div class="bo-document-eyebrow-row"><p class="back-office-eyebrow">Fiche du template</p><a data-document-download title="Télécharger le template" aria-label="Télécharger le template" download hidden><img src="{% static 'instruction/img/logo_word.png' %}" width="24" height="24" alt=""></a></div><h2 data-document-nom tabindex="-1"></h2></div><span data-document-etat></span></div>
+        <div class="bo-documents-detail-heading"><div><div class="bo-document-eyebrow-row"><p class="back-office-eyebrow">Fiche du template</p><a data-document-download title="Télécharger le template" aria-label="Télécharger le template" download hidden><img src="{% static 'instruction/img/logo_word.png' %}" width="24" height="24" alt=""></a></div><div class="bo-document-title-row"><h2 data-document-nom tabindex="-1"></h2><span data-document-etat></span></div></div></div>
         <div class="bo-documents-workspace">
         <aside class="bo-documents-identite">
             <div class="bo-documents-identite-heading"><h3>Informations du modèle</h3>
@@ -35,6 +36,8 @@
                 <label>Nom<input name="nom" required maxlength="200"></label>
                 <label>Nature (facultative)<select name="id_nature"></select></label>
                 <label>Chemin sous Templates/<input name="chemin_relatif" required maxlength="500" placeholder="TEST/test_generation.docx"><small>Word source à utiliser, par exemple TEST/test_generation.docx. Ce champ est distinct de la destination du fichier généré.</small></label>
+                <label>Type de modèle<select name="usage"><option value="classique">Balises {% templatetag openvariable %} {% templatetag closevariable %} — docxtpl</option><option value="fiche_suivi">Contrôles de contenu Word</option></select></label>
+                <input type="hidden" name="sources_suivi" value="{}">
                 <label class="bo-documents-checkbox"><input name="actif" type="checkbox">Template actif</label>
                 <fieldset><legend>Démarches</legend><p>Aucune sélection : template global.</p><div data-document-demarches></div></fieldset>
                 <div class="bo-document-token-field" data-token-field="destination_relative">
@@ -50,7 +53,7 @@
                     <div class="bo-document-variable-choices" data-token-choices></div>
                 </div>
                 <p data-document-edition-status class="bo-documents-status" role="status" aria-live="polite"></p>
-                <div class="bo-documents-edition-actions"><button type="button" data-document-annuler>Annuler</button><button type="submit" class="bo-documents-primary">Enregistrer</button></div>
+                <div class="bo-documents-edition-actions"><button type="button" data-document-delete class="bo-document-delete" hidden>Supprimer</button><button type="button" data-document-annuler>Annuler</button><button type="submit" class="bo-documents-primary">Enregistrer</button></div>
             </form>
         </aside>
         <div class="bo-documents-controle">

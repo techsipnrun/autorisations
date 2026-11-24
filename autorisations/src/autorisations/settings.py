@@ -13,6 +13,9 @@ ENVIRONMENT = os.getenv("DJANGO_ENV", "dev")  # dev par défaut, DJANGO_ENV=prod
 dotenv_path = BASE_DIR / f".env.{ENVIRONMENT}"
 load_dotenv(dotenv_path)
 
+# Activation explicite après migrations et essai ciblé ; strictement DEV pour cette phase.
+FICHE_SUIVI_ENABLED = ENVIRONMENT == 'dev' and os.getenv('FICHE_SUIVI_ENABLED', 'false').lower() == 'true'
+
 
 
 # SECRET_KEY = 'django-insecure-2#ru%4)n-z4&+jv-6m!6+6j1&s6#ro6+t*l_ldg-5pjif*97is'
@@ -50,6 +53,7 @@ if ENVIRONMENT == "dev":
     INSTALLED_APPS.append('document_generation.apps.DocumentGenerationConfig')
 
 MIDDLEWARE = [
+    'document_generation.middleware.TrackingVisitMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -225,12 +229,23 @@ LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
     'formatters': {
+        'generation': {
+            'format': '{asctime} {levelname} [{name}] {message}',
+            'style': '{',
+        },
         'verbose': {
             'format': '{asctime} {levelname} {message}',
             'style': '{',
         },
     },
     'handlers': {
+        'generation_file': {
+            'level': 'INFO',
+            'class': 'logging.FileHandler',
+            'filename': 'logs/generation.log',
+            'formatter': 'generation',
+            'encoding': 'utf-8',
+        },
        
         'ldap_file': {  # fichier pour les logs lié à l'authentification LDAP
             'level': 'DEBUG',
@@ -295,6 +310,22 @@ LOGGING = {
         },
     },
     'loggers': {
+        # Les modules futurs utilisant getLogger(__name__) heritent de ce routage.
+        'document_generation': {
+            'handlers': ['generation_file'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+        'backoffice.views.documents': {
+            'handlers': ['generation_file'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+        'backoffice.views.balises': {
+            'handlers': ['generation_file'],
+            'level': 'INFO',
+            'propagate': False,
+        },
         
         'LDAP_LOGS': {  # logger pour Active Directory
             'handlers': ['ldap_file', 'console'],

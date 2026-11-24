@@ -1451,6 +1451,12 @@ def ajouter_annexe_dossier(request, dossier_id):
 
 @login_required
 def afficher_annexe(request, chemin, titre=None):
+    from document_generation.services.tracking_queue import enabled
+    if not enabled() and titre:
+        from autorisations.models.models_documents import Document
+        if Document.objects.filter(titre=titre, id_nature__nature__in=['Fiche de suivi', 'Fiche de suivi signée']).filter(
+                Q(emplacement=chemin.rstrip('/')) | Q(emplacement=chemin.rstrip('/') + '/')).exists():
+            raise Http404('La fonctionnalité Fiche de suivi est désactivée.')
     try:
         nas_root = os.environ.get("NAS_ROOT")
 
@@ -1467,10 +1473,22 @@ def afficher_annexe(request, chemin, titre=None):
         content_type, _ = guess_type(chemin_entier)
         content_type = content_type or "application/octet-stream"
 
-        with smbclient.open_file(chemin_entier, "rb") as f:
+        with smbclient.open_file(chemin_entier, "rb", share_access="rwd") as f:
             contenu = f.read()
 
         response = HttpResponse(contenu, content_type=content_type)
+        if content_type == 'application/pdf':
+            try:
+                from io import BytesIO
+                from pypdf import PdfReader
+                page = PdfReader(BytesIO(contenu)).pages[0]
+                width, height = float(page.cropbox.width), float(page.cropbox.height)
+                if page.rotation % 180:
+                    width, height = height, width
+                if width > 0 and height > 0:
+                    response['X-Document-Aspect-Ratio'] = str(width / height)
+            except Exception:
+                pass  # L'absence de dimensions ne doit pas empêcher la lecture du fichier.
         disposition = "attachment" if request.GET.get("download") == "1" else "inline"
         response["Content-Disposition"] = f'{disposition}; filename="{os.path.basename(chemin_entier)}"'
         return response
@@ -1769,6 +1787,7 @@ def recent_log_activity(file_path):
 LOG_FILES = {
     "LDAP_LOGS": "logs/active_directory.log",
     "APP": "logs/app.log",
+    "GENERATION": "logs/generation.log",
     "API_DS": "logs/apiDS.log",
     "API_PG": "logs/apiPG.log",
     "API_DM": "logs/apiDM.log",

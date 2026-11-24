@@ -17,6 +17,9 @@ logger = logging.getLogger(__name__)
 
 def history_queryset(dossier):
     rows = DocumentGeneration.objects.filter(id_dossier=dossier)
+    from .tracking_queue import enabled
+    if not enabled():
+        rows = rows.exclude(id_template__usage='fiche_suivi')
     recent = rows.values('pk')[:50]
     # Les actes numérotés restent accessibles à la réparation même au-delà
     # des 50 générations récentes affichées habituellement.

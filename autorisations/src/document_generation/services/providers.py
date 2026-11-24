@@ -1,10 +1,15 @@
 """Providers Python contrôlés ; aucune expression issue du back-office."""
 
 from functools import cached_property
+import os
+import ntpath
+from django.db.models import Q
 from django.utils import timezone
 from autorisations.models.models_instruction import DossierAction
 
 from autorisations.models.models_utilisateurs import ContactExterne
+from autorisations.models.models_utilisateurs import DossierInstructeur, DossierValideur
+from autorisations.models.models_avis import Avis
 
 
 class BeneficiaireAmbiguError(ValueError):
@@ -60,6 +65,69 @@ class ResolutionSource:
     def annee_courante(self):
         return timezone.localdate().year
 
+    @cached_property
+    def avis_cs_envoyes(self):
+        from instruction.utils.avis_utils import avis_est_conseil_scientifique
+        avis = Avis.objects.filter(
+            Q(id_dossier=self.dossier) | Q(dossieravis__id_dossier=self.dossier),
+            statut='Envoyé',
+        ).select_related('id_expert__id_contact_externe').distinct()
+        return [item for item in avis if avis_est_conseil_scientifique(item)]
+
+
+def dossier_emplacement(source):
+    relative = texte_normalise(source.dossier.emplacement)
+    root = texte_normalise(os.environ.get('NAS_ROOT'))
+    if not relative or not root:
+        return None
+    root = '\\\\' + '\\'.join(part for part in root.replace('/', '\\').split('\\') if part)
+    return ntpath.join(root, relative.replace('/', '\\').strip('\\')) + '\\'
+
+
+def noms_instructeurs(source, valideur=False):
+    model = DossierValideur if valideur else DossierInstructeur
+    relations = model.objects.filter(id_dossier=source.dossier).select_related(
+        'id_instructeur__id_agent_autorisations').order_by('id_instructeur_id', 'pk')
+    names = {}
+    for relation in relations:
+        agent = relation.id_instructeur.id_agent_autorisations
+        if agent:
+            prenom, nom = texte_normalise(agent.prenom), texte_normalise(agent.nom)
+            name = ' '.join(part for part in (prenom, nom.upper() if nom else None) if part)
+            if name:
+                names[relation.id_instructeur_id] = name
+    return ', '.join(names.values()) or None
+
+
+def derniere_validation(source):
+    return DossierAction.objects.filter(id_dossier=source.dossier,
+        id_action__action__in=["Validé avant demande d'avis", 'Validé avant signature']
+    ).exclude(date__isnull=True).order_by('-date', '-pk').values_list('date', flat=True).first()
+
+
+def dernier_envoi_cs(source):
+    dates = [item.date_transmission_cs or item.date_demande_avis for item in source.avis_cs_envoyes]
+    return max((date for date in dates if date is not None), default=None)
+
+
+def dernier_avis_cs_repondu(source):
+    # Ignore les avis en attente ou les anciennes réponses non reconnues.
+    avis = [item for item in source.avis_cs_envoyes if item.reponse in Avis.Reponse.values]
+    def order(item):
+        date = item.date_reponse_avis or item.date_transmission_cs or item.date_demande_avis
+        return (date.timestamp() if date else float('-inf'), item.pk)
+    return max(avis, key=order, default=None)
+
+
+def reponse_cs(source):
+    latest = dernier_avis_cs_repondu(source)
+    return latest.get_reponse_display() if latest else None
+
+
+def date_reponse_cs(source):
+    latest = dernier_avis_cs_repondu(source)
+    return latest.date_reponse_avis if latest else None
+
 
 def annee_provider(decalage):
     return lambda source: source.annee_courante + decalage
@@ -111,6 +179,11 @@ def dossier_numero(source):
 
 def dossier_nom(source):
     return texte_normalise(source.dossier.nom_dossier)
+
+
+def dossier_equipe(source):
+    equipe = source.dossier.id_groupeinstructeur.id_equipe
+    return texte_normalise(equipe.nom) if equipe else None
 
 
 

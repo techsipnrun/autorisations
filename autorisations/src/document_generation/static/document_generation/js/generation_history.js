@@ -59,7 +59,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 const errors=[];
                 for(const folder of result.folders) {
                     for(const filename of folder.files) {
-                        const option=document.createElement('option');option.value=JSON.stringify({destination:folder.destination,filename});option.textContent=filename;choice.append(option);
+                        const option=document.createElement('option');option.value=JSON.stringify({destination:folder.destination,filename});option.textContent=filename;
+                        if(folder.associated_files?.includes(filename)) {
+                            option.disabled=true;
+                            option.title='Ce fichier est déjà associé dans AGIDA.';
+                            option.style.color='#777';
+                            option.style.backgroundColor='#f1f1f1';
+                        }
+                        choice.append(option);
                     }
                     if(folder.error) errors.push(`${folder.destination} : ${folder.error}`);
                 }

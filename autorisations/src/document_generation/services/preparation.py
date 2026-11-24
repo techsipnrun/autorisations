@@ -1,6 +1,7 @@
 """Préparation en lecture seule d'un dossier et des balises d'un seul template."""
 
 from copy import copy
+from datetime import date
 from autorisations.models.models_generation import Balise, TemplateBalise
 from .analyzer import TemplateAnalyzer
 from .context import DocumentContextBuilder
@@ -39,6 +40,8 @@ class DocumentPreparationService:
                 if value is ABSENT:
                     continue
                 display = "—" if value is None or value == "" else ("Oui" if value is True else "Non" if value is False else value)
+                if isinstance(value, date):
+                    display = value.strftime('%d/%m/%Y')
                 rows.append({"code": b.code, "libelle": b.libelle or b.code, "value": display, 'source': b.source})
         result.update(balises=balises, known_context=known, validation=validation,
                       known_rows=rows, form_balises=form_balises,

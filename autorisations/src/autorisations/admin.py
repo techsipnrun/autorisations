@@ -4,7 +4,7 @@ from django.db import transaction
 from .models.models_avis import Avis, AvisNature, AvisThematique, Expert, AvisDocument, DossierAvis, AvisReservation, AvisFormulaireConfiguration, AvisFormulaireChamp
 from .models.models_documents import Document, DocumentFormat, DocumentNature, DocumentStatut, DossierDocument, DossierManifSportiveDocument, DossierRelecteurDocument, MessageDocument
 from .models.models_instruction import ActionsPossibles, AvisManifSportive, Champ, ChangementEtape, DemarcheColonneVueEnsemble, DemarcheDateActiviteChamp, DemarcheDateActiviteConfiguration, DossierAction, DossierChamp, DossierGroupe, DossierManifSportive, DossierManifestationLiaison, DossierNote, EnsembleDossiers, EtapeDossier, Groupe, Message, ChampType, DemandeChamp, DemandeType, Dossier, Demande, Demarche, DossierType, EtatDemande, EtatDossier, EtatDemarche, Action, Priorite, SynchronisationEtat
-from .models.models_utilisateurs import ContactExterne, DestinataireNotification, DossierBeneficiaire, DossierEnvoiActe, DossierInterlocuteur, DossierInstructeur, DossierIntermediaireSignature, DossierPublicationRAA, EmailOutbox, GroupeinstructeurDemarche, GroupeinstructeurInstructeur, Instructeur, AgentAutorisations, Groupeinstructeur, TypeContactExterne, DossierValideur, DossierRelecteur, DossierRelecteurQualite, DossierSignataire
+from .models.models_utilisateurs import Equipe, ContactExterne, DestinataireNotification, DossierBeneficiaire, DossierEnvoiActe, DossierInterlocuteur, DossierInstructeur, DossierIntermediaireSignature, DossierPublicationRAA, EmailOutbox, GroupeinstructeurDemarche, GroupeinstructeurInstructeur, Instructeur, AgentAutorisations, Groupeinstructeur, TypeContactExterne, DossierValideur, DossierRelecteur, DossierRelecteurQualite, DossierSignataire
 from django.db.models import Exists, F, OuterRef, Subquery
 from .models.models_instruction import DemarcheNomDossierRegle, DemarcheNomDossierElement
 from .models.models_cartographie import CartographieSource, CartographieConfiguration, CartographieConfigurationSource
@@ -893,7 +893,17 @@ class AgentAutorisationsAdmin(admin.ModelAdmin):
     search_fields = ('nom', 'prenom', 'mail_1')
 
 
-admin.site.register(Groupeinstructeur)
+@admin.register(Equipe)
+class EquipeAdmin(admin.ModelAdmin):
+    search_fields = ['nom']
+
+
+@admin.register(Groupeinstructeur)
+class GroupeinstructeurAdmin(admin.ModelAdmin):
+    list_display = ['nom', 'id_equipe']
+    list_filter = ['id_equipe']
+    search_fields = ['nom', 'id_equipe__nom']
+    list_select_related = ['id_equipe']
 
 @admin.register(GroupeinstructeurDemarche)
 class GroupeinstructeurDemarcheAdmin(admin.ModelAdmin):

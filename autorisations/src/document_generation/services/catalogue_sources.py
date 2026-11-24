@@ -12,6 +12,9 @@ from .providers import KNOWN_PROVIDERS, dossier_numero, dossier_nom, beneficiair
 from .providers import (annee_provider, date_instruction, derniere_demande_complements,
                         date_affichee, intermediaire_prenom_nom, intermediaire_raison_sociale)
 from .providers import dossier_demande_complements
+from .providers import dossier_equipe
+from .providers import date_reponse_cs
+from .providers import dossier_emplacement, noms_instructeurs, derniere_validation, dernier_envoi_cs, reponse_cs
 
 @dataclass(frozen=True)
 class AgidaProperty:
@@ -53,6 +56,11 @@ AGIDA_PROPERTIES = {
         'Année courante dans le fuseau horaire de l’application, augmentée de 5 an(s).',
         'Année', annee_provider(5),
     ),
+    'date.reponse_cs': AgidaProperty(
+        'Date de la réponse du CS',
+        'Date de réponse du même dernier avis CS ou BCS que celui retenu pour « Réponse du CS ». Vide si cet avis n’a pas de date de réponse ; aucun repli sur la date d’envoi. Format JJ/MM/AAAA.',
+        'Date', lambda s: date_affichee(date_reponse_cs(s)),
+    ),
     'date.premier_passage_instruction': AgidaProperty(
         'Date du premier passage en instruction',
         'Premier passage ou repassage en instruction enregistré dans l’historique. À défaut, date de début d’instruction du dossier. Format JJ/MM/AAAA.',
@@ -88,6 +96,11 @@ AGIDA_PROPERTIES = {
         'Nom du dossier enregistré dans AGIDA.',
         'Dossier', dossier_nom,
     ),
+    'dossier.equipe': AgidaProperty(
+        'Service ou secteur qui instruit',
+        'Nom de l’équipe rattachée au groupe instructeur actuellement affecté au dossier. Vide si ce groupe n’a pas d’équipe. À utiliser avec le type Texte.',
+        'Dossier', dossier_equipe,
+    ),
     'document.numero': AgidaProperty(
         'Numéro du document (réservation système)',
         'Numéro attribué ou récupéré pour le document dans la page de génération ; il n’est pas attribué à l’ouverture du formulaire.',
@@ -117,6 +130,41 @@ AGIDA_PROPERTIES = {
         'Raison sociale du demandeur intermédiaire',
         'Raison sociale du demandeur intermédiaire ; si vide, utilise son organisation. Vide si les deux sont absentes. Aucun raccourci d’affichage n’est utilisé.',
         'Pétitionnaire', intermediaire_raison_sociale,
+    ),
+    'dossier.emplacement': AgidaProperty(
+        'Emplacement',
+        'Chemin Windows complet du dossier : racine NAS de l’environnement suivie de l’emplacement enregistré, avec une barre oblique inverse finale. Vide si la racine ou l’emplacement manque.',
+        'Dossier', dossier_emplacement,
+    ),
+    'dossier.instructeurs': AgidaProperty(
+        'Instructeurs',
+        'Prénom NOM des instructeurs actuellement affectés au dossier, séparés par des virgules et sans doublons. Vide si aucune identité n’est renseignée.',
+        'Dossier', noms_instructeurs,
+    ),
+    'dossier.valideur': AgidaProperty(
+        'Valideur',
+        'Prénom NOM du valideur actuellement affecté au dossier. Si plusieurs valideurs sont affectés, leurs noms sont séparés par des virgules. Vide sans identité renseignée.',
+        'Dossier', lambda s: noms_instructeurs(s, valideur=True),
+    ),
+    'date.dernier_avis_cs': AgidaProperty(
+        'Date du dernier avis envoyé au CS',
+        'Dernière date de transmission au Conseil scientifique parmi les avis envoyés liés au dossier ; à défaut de transmission renseignée, utilise la date de demande de cet avis. Inclut CS et BCS. Format JJ/MM/AAAA.',
+        'Date', lambda s: date_affichee(dernier_envoi_cs(s)),
+    ),
+    'date.derniere_validation': AgidaProperty(
+        'Date de la dernière validation',
+        'Dernière action « Validé avant demande d’avis » ou « Validé avant signature » dans l’historique du dossier. Vide si aucune validation n’est enregistrée. Format JJ/MM/AAAA.',
+        'Date', lambda s: date_affichee(derniere_validation(s)),
+    ),
+    'avis.reponse_cs': AgidaProperty(
+        'Réponse du CS',
+        'Réponse exploitable du dernier avis envoyé au Conseil scientifique (CS ou BCS), classé par date de réponse, à défaut de transmission puis de demande. Ignore les avis sans réponse reconnue. Vide si aucune réponse exploitable.',
+        'Avis', reponse_cs,
+    ),
+    'avis.cs': AgidaProperty(
+        'Avis du CS (Oui/Non)',
+        'Oui si au moins une demande d’avis liée au dossier a été envoyée au Conseil scientifique (CS ou BCS), même sans réponse ; sinon Non. Les brouillons sont exclus. À utiliser avec le type Oui / Non.',
+        'Avis', lambda s: bool(s.avis_cs_envoyes),
     ),
 }
 
@@ -209,7 +257,8 @@ def resolve_catalogue_source(balise, source):
     if errors:
         raise ValueError(f"{balise.code} : {' '.join(errors)}")
     if not balise.source or balise.source == Balise.Source.AGIDA:
-        return AVAILABLE_PROPERTIES[balise.source_propriete or balise.code](source)
+        value = AVAILABLE_PROPERTIES[balise.source_propriete or balise.code](source)
+        return _convert(value, balise) if balise.type == Balise.Type.DATE else value
     if balise.source == Balise.Source.FORMULAIRE:
         matches = [item for item in balise.sources_champs.all() if item.id_demarche_id == source.dossier.id_demarche_id]
         if not matches:

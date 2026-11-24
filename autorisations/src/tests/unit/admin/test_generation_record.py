@@ -131,9 +131,11 @@ class GenerationHistoryTests(SimpleTestCase):
     def test_historique_limite_au_dossier_sans_charger_le_contexte(self):
         dossier = SimpleNamespace(pk=1)
         with patch('document_generation.services.history.DocumentGeneration.objects.filter') as query:
+            query.return_value.exclude.return_value = query.return_value
             query.return_value.filter.return_value.select_related.return_value.defer.return_value = []
             self.assertEqual(dossier_history(dossier), {'generation_history': []})
         query.assert_called_once_with(id_dossier=dossier)
+        query.return_value.exclude.assert_called_once_with(id_template__usage='fiche_suivi')
         query.return_value.filter.return_value.select_related.return_value.defer.assert_called_once_with('context_snapshot', 'file_corrections')
         query.return_value.values.assert_called_once_with('pk')
 
@@ -146,7 +148,7 @@ class GenerationHistoryTests(SimpleTestCase):
         request = RequestFactory().get('/')
         request.user = SimpleNamespace(is_authenticated=True, pk=42)
         dossier = SimpleNamespace(pk=1)
-        generation = SimpleNamespace(id_document=SimpleNamespace(titre='Test_2.docx'))
+        generation = SimpleNamespace(id_template_id=None, id_document=SimpleNamespace(titre='Test_2.docx'))
         with patch('document_generation.views._dossier_context', return_value=dossier), patch(
             'document_generation.views.DocumentGeneration.objects.select_related'
         ) as query, patch('document_generation.views.get_object_or_404', return_value=generation) as get, patch(

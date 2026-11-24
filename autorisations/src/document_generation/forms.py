@@ -10,6 +10,20 @@ from .repeated_fields import RepeatedTextField, RepeatedTextWidget
 
 class DocumentTemplateForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
+        # Les anciens clients omettant ces nouveaux champs conservent leur configuration.
+        submitted = args[0] if args else kwargs.get('data')
+        if submitted is not None:
+            data = submitted.copy()
+            instance = kwargs.get('instance')
+            if 'usage' not in data:
+                data['usage'] = getattr(instance, 'usage', DocumentTemplate.Usage.CLASSIQUE)
+            if 'sources_suivi' not in data:
+                import json
+                data['sources_suivi'] = json.dumps(getattr(instance, 'sources_suivi', {}))
+            if args:
+                args = (data, *args[1:])
+            else:
+                kwargs['data'] = data
         super().__init__(*args, **kwargs)
         self.fields["destination_relative"].required = True
         self.fields["nom_fichier"].required = True
@@ -23,7 +37,7 @@ class DocumentTemplateForm(forms.ModelForm):
 
     class Meta:
         model = DocumentTemplate
-        fields = ("nom", "id_nature", "chemin_relatif", "actif", "demarches", "destination_relative", "nom_fichier")
+        fields = ("nom", "id_nature", "chemin_relatif", "actif", "demarches", "destination_relative", "nom_fichier", "usage", "sources_suivi")
 
 
 class BaliseConfigurationForm(forms.ModelForm):
@@ -76,6 +90,16 @@ class DynamicDocumentForm(forms.Form):
             self.fields[name] = self.build_field(balise)
             self.fields[name].balise_code = balise.code
             self.fields[name].widget.attrs.update({'data-balise-code': balise.code, 'data-balise-type': balise.type})
+            if balise.mode == Balise.Mode.CONNUE:
+                default = self.initial.get(name)
+                if balise.type == Balise.Type.BOOLEAN and isinstance(default, bool):
+                    default = 'true' if default else 'false'
+                formatted = self.fields[name].widget.format_value(self.fields[name].prepare_value(default))
+                if isinstance(formatted, (list, tuple)):
+                    formatted = formatted[0] if formatted else ''
+                self.fields[name].widget.attrs['data-default-value'] = formatted or ''
+                self.fields[name].widget.attrs['data-known-id'] = str(balise.pk)
+                self.fields[name].widget.attrs['data-known-origin'] = self.data.get(f'known_origin_{balise.pk}', 'auto')
 
     @staticmethod
     def build_field(balise):

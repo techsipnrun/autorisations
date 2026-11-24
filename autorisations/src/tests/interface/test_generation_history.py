@@ -34,7 +34,7 @@ class GenerationHistoryInterfaceTests(SimpleTestCase):
         const response=result=>new Response(JSON.stringify(result),{headers:{'Content-Type':'application/json'}});
         window.fetch=async(url,options={})=>{
             if(url.includes('/verifier/')) {checks++;return response({files:[{id:5,state:'found'},{id:6,state:'missing'},{id:7,state:'missing'},{id:8,state:'unknown'}]});}
-            if(url.includes('/fichiers/')) return response({folders:[{destination:'Test/2026/Dossier/Work/',files:['Renomme.docx']}]});
+            if(url.includes('/fichiers/')) return response({folders:[{destination:'Test/2026/Dossier/Work/',files:['Renomme.docx','Associe.docx'],associated_files:['Associe.docx']}]});
             if(options.headers['X-CSRFToken']!=='test-token') throw new Error('CSRF absent');
             if(url.includes('/associer/')) {relinks++;return response({filename:'Renomme.docx',destination:'Test/2026/Dossier/Work/',message:'Fichier associé.'});}
             if(url.includes('/supprimer/')) {removals++;return response({message:'Supprimé de l’historique.'});}
@@ -57,6 +57,8 @@ class GenerationHistoryInterfaceTests(SimpleTestCase):
             missing.querySelector('[data-find-file]').click();
             await wait(()=>!table.querySelector('#history-file-choice').disabled);
             if(!table.querySelector('dialog').open) throw new Error('Dialogue fermé');
+            const unavailable=table.querySelector('#history-file-choice').options[2];
+            if(!unavailable.disabled || unavailable.title!=='Ce fichier est d\u00e9j\u00e0 associ\u00e9 dans AGIDA.' || getComputedStyle(unavailable).backgroundColor!=='rgb(241, 241, 241)') throw new Error('Associated file selectable or unexplained');
             const bounds=table.querySelector('dialog').getBoundingClientRect();
             if(Math.abs((bounds.left+bounds.right)/2-innerWidth/2)>2 || Math.abs((bounds.top+bounds.bottom)/2-innerHeight/2)>2) throw new Error('Dialogue non centré');
             if(!table.querySelector('dialog [type=submit]').disabled) throw new Error('Association active sans sélection');

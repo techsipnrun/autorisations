@@ -8,6 +8,8 @@ from django.contrib.auth.decorators import login_required
 from django.urls import reverse
 from django.db import transaction
 from django.db.models import Q
+from document_generation.services.tracking_queue import enabled as fiche_suivi_active
+from document_generation.services import tracking_cycle
 import smbclient
 from autorisations.models.models_instruction import AvisManifSportive, Dossier, DossierManifSportive, DossierManifestationLiaison, EtapeDossier, EtatDossier, DossierAction, Action
 from autorisations.models.models_utilisateurs import ContactExterne, DossierEnvoiActe, DossierIntermediaireSignature, DossierPublicationRAA, DossierRelecteurQualite, DossierSignataire, EmailOutbox, GroupeinstructeurInstructeur, Instructeur, DossierInstructeur, DossierValideur, TypeContactExterne
@@ -1657,6 +1659,60 @@ def valider_le_modele_de_demande_d_avis_et_le_projet_d_acte(request):
 @require_POST
 @login_required
 def repasser_en_instruction(request):
+    if not fiche_suivi_active() or not request.POST.get('dossierId'):
+        return _repasser_en_instruction_impl(request)
+    dossier, err = get_dossier_or_redirect(request, 'REPASSAGE EN INSTRUCTION', id_ds=request.POST.get('dossierId'))
+    if err:
+        return err
+    _, err = get_instructeur_or_redirect(request, numero_dossier=dossier.numero, action='Repassage en instruction')
+    if err:
+        return err
+    from autorisations.models.models_generation import FicheSuivi
+    fiche = FicheSuivi.objects.select_related('id_dossier__id_etape_dossier').filter(id_dossier=dossier).first()
+    if fiche and fiche.etat_cycle == 'signature':
+        return redirect_error(request, 'Un dépôt de fiche signée reste à confirmer. Reprenez le dépôt de l’acte signé avant de changer de cycle.')
+    if fiche is None or (fiche.etat_cycle != 'reouverture' and not tracking_cycle.cycle_finished(fiche)):
+        return _repasser_en_instruction_impl(request)
+    # Journal persistant et déplacement avant tout appel à DN.
+    try:
+        token = tracking_cycle.prepare_reopening(fiche.pk)
+    except Exception as exc:
+        logger.exception('Réouverture bloquée avant DN dossier=%s', dossier.numero)
+        return redirect_error(request, 'Retour en instruction annulé : impossible de déplacer la fiche signée dans Work. '
+                              'Fermez le PDF s’il est ouvert puis réessayez. ' + str(exc))
+
+    class ReopeningRejected(Exception):
+        pass
+
+    request._tracking_reopening = True
+    request._tracking_reopening_completed = False
+    try:
+        with transaction.atomic():
+            current_cycle = FicheSuivi.objects.select_for_update().get(pk=fiche.pk)
+            if (current_cycle.etat_cycle != 'reouverture'
+                    or current_cycle.operation_cycle.get('token') != token):
+                raise ValueError('Ce cycle a déjà été traité. Rechargez le dossier.')
+            response = _repasser_en_instruction_impl(request)
+            if not request._tracking_reopening_completed:
+                raise ReopeningRejected()
+            tracking_cycle.confirm_reopening(fiche.pk, token)
+        return response
+    except ReopeningRejected:
+        try:
+            tracking_cycle.cancel_reopening(fiche.pk, token)
+        except Exception:
+            logger.exception('Retour NAS de la fiche impossible dossier=%s', dossier.numero)
+            return redirect_error(request, 'Le retour en instruction est annulé. La remise en place de la fiche signée '
+                                  'a échoué ; une reprise est nécessaire avant de poursuivre.')
+        return response
+    except Exception:
+        # DN peut avoir accepté : conserver le journal pour une reprise idempotente.
+        logger.exception('Réouverture non confirmée après préparation dossier=%s', dossier.numero)
+        return redirect_error(request, 'Le retour en instruction n’a pas pu être confirmé dans AGIDA. '
+                              'Les fichiers sont conservés ; rechargez puis réessayez pour reprendre l’opération.')
+
+
+def _repasser_en_instruction_impl(request):
 
     dossier_id_ds = request.POST.get("dossierId")
 
@@ -1713,14 +1769,20 @@ def repasser_en_instruction(request):
                     return redirect_error(request, "❌ Le dossier n'est pas repassé en instruction sur Démarche Numérique. Contactez le support.")
 
 
-    # --- Mise à jour Étape ---
-    safe_update_etape(dossier, "En instruction", request, break_si_erreur=False) # On continue si Erreur
+    if getattr(request, '_tracking_reopening', False):
+        from instruction.utils_instru import changer_etape_si_differente, changer_etat_si_different, enregistrer_action
+        changer_etape_si_differente(dossier, "En instruction", request.user, request, notify_after_commit=True)
+        changer_etat_si_different(dossier, "en_instruction", request.user)
+        enregistrer_action(dossier, instructeur, "Repassage en instruction")
+    else:
+        # --- Mise à jour Étape ---
+        safe_update_etape(dossier, "En instruction", request, break_si_erreur=False) # On continue si Erreur
 
-    # --- Mise à jour État ---
-    safe_update_etat(dossier, "en_instruction", request, break_si_erreur=False) # On continue si Erreur
+        # --- Mise à jour État ---
+        safe_update_etat(dossier, "en_instruction", request, break_si_erreur=False) # On continue si Erreur
 
-    # --- Enregistrer Action ---
-    safe_enregistrer_action(dossier, instructeur, "Repassage en instruction", request)
+        # --- Enregistrer Action ---
+        safe_enregistrer_action(dossier, instructeur, "Repassage en instruction", request)
 
 
     # =============================================
@@ -1804,8 +1866,11 @@ def repasser_en_instruction(request):
             avis.save()
             logger.info(f"[DOSSIER {dossier.numero}] Repassage en Instruction par {request.user} : Avis {avis.id} remis en statut 'Brouillon'")
         except ValidationError as e:
+            if getattr(request, '_tracking_reopening', False):
+                raise
             logger.error(f"[DOSSIER {dossier.numero}] Repassage en Instruction par {request.user} : Impossible de remettre l'avis {avis.id} en 'Brouillon' : {e}")
 
+    request._tracking_reopening_completed = True
     return redirect(request.META.get("HTTP_REFERER", "/"))
 
 
@@ -2471,6 +2536,7 @@ def acte_pret_a_etre_envoye(request):
     nature_document = request.POST.get("nature_document")
     id_doc_a_signer = request.POST.get("id_doc_a_signer")
     id_projet_rapport_ca = request.POST.get("id_projet_rapport_ca")
+    suivi_pdf = suivi_pk = suivi_token = None
 
     # =========================
     #     VÉRIFICATIONS
@@ -2568,6 +2634,22 @@ def acte_pret_a_etre_envoye(request):
         logger.error(f"[DOSSIER {dossier.numero}] Echec du changement d'étape à 'Acte à envoyer' ({request.user}) : Le projet d'acte n'est pas reconnu.")
         return redirect_error(request, f"❌ Le projet d'acte n'est pas reconnu. Contactez le support.")
 
+
+    # Valider la fiche avant toute écriture NAS de l'acte.
+    if fiche_suivi_active():
+        try:
+            suivi_pdf = tracking_cycle.validate_signed_upload(request.FILES.get('fiche_suivi_signee'))
+            from document_generation.services.tracking_queue import request_sync
+            from autorisations.models.models_generation import FicheSuivi
+            request_sync(dossier.pk)
+            suivi = FicheSuivi.objects.filter(id_dossier=dossier).first()
+            if suivi is None:
+                raise ValueError('Aucun modèle actif de fiche de suivi applicable à ce dossier.')
+            suivi_pk = suivi.pk
+            suivi_token = tracking_cycle.prepare_signature(suivi_pk, suivi_pdf)
+        except Exception as exc:
+            logger.exception('Dépôt de fiche signée refusé dossier=%s', dossier.numero)
+            return redirect_error(request, 'Fiche de suivi signée : ' + str(exc))
 
     # Vérification dossier Actes
     dossier_path = os.path.join(dossier.emplacement, "Actes/").replace("\\", "/")
@@ -2691,6 +2773,8 @@ def acte_pret_a_etre_envoye(request):
             enregistrer_action(dossier, instructeur, "Acte signé", description=description)
             changer_etape_si_differente(dossier, "Acte à envoyer", request.user, request,
                                        notify_after_commit=True)
+            if suivi_token:
+                tracking_cycle.confirm_signature(suivi_pk, suivi_token, user=request.user)
 
     except Exception:
         logger.exception("[DOSSIER %s] Transmission annulee ; copies NAS a verifier : %s / %s",

@@ -1,5 +1,17 @@
 # Configuration des obligations et du catalogue AGIDA
 
+Les valeurs connues AGIDA/formulaire sont résolues à chaque requête. Les dates
+de type `DATE` restent typées : ISO dans les champs HTML et français à l'affichage.
+Les brouillons version 2 distinguent, par balise, une valeur héritée (`auto`) et
+une correction (`manual`). À chaque arrivée, une valeur héritée ou vide reprend
+la source actuelle ; une correction non vide est conservée. Rétablir la valeur
+par défaut remet la balise en mode automatique. Les valeurs `False` et `0` ne
+sont pas considérées comme vides. L'indicateur est conservé dans la session et
+le stockage local du navigateur, sans modifier les données sources du dossier.
+Pour les anciens brouillons sans provenance, les valeurs non vides des blocs
+édités sont conservées par prudence ; cette origine ne peut pas être reconstituée
+avec certitude. Aucun changement de schéma BDD n'est nécessaire.
+
 Après exécution manuelle de `0030_obligation_par_template.sql`, le caractère
 obligatoire se règle dans la fiche du template, sur chaque balise, avec la case
 **Obligatoire dans ce template**. Le choix est enregistré immédiatement.
@@ -151,7 +163,7 @@ Le retour en instruction conserve désormais les actes liés à une génération
 leur numéro, et réinitialise le statut des documents non envoyés. Ces Documents
 sont exclus de la suppression historique des projets manuels. Les générations
 numérotées dont le fichier est absent ressortent en orange dans l'historique,
-avec le numéro et la mention **Numéro attribué · À réparer**.
+avec le numéro et la mention **À réparer**.
 
 ## Numéro réservé ou récupéré et nom du fichier
 
@@ -1203,3 +1215,346 @@ Vérification isolée, sans BDD/NAS réels :
 ```powershell
 python -m tests tests.unit.instruction.test_manual_act_preparation tests.interface.test_manual_act_preparation
 ```
+
+## Prototype de fiche de suivi SDT — DEV uniquement
+
+`prototype_fiche_suivi` est un banc d’essai sans requête BDD, sans timer et sans
+branchement sur les dossiers métier. Il réutilise la lecture des templates et
+les protections de racine NAS existantes. Chaque essai crée son répertoire
+`Templates/prototype_fiche_suivi_<UUID>/`. Le modèle source n’est jamais modifié.
+Copies, sauvegardes et journaux sont conservés pour inspection.
+
+Depuis `autorisations/src`, en DEV :
+
+```powershell
+python manage.py prototype_fiche_suivi --action scenarios
+```
+
+Cette commande teste trois valeurs fictives (réception au 23/11/2026,
+compléments oui, CS non), l’idempotence et le verrou exclusif SMB. Deux
+sous-processus sont volontairement arrêtés avec le code 73 : pendant
+l’écriture, puis après l’écriture avant confirmation. Le processus principal
+contrôle la récupération. Le scénario `partial` laisse volontairement une
+copie incomplète avec sa sauvegarde valide. Les autres contrôles affichent
+`source_unavailable` : aucune donnée de dossier réel n’est recherchée.
+
+Test interactif avec Word, en reprenant le UUID et le chemin renvoyés :
+
+```powershell
+python manage.py prototype_fiche_suivi --action prepare
+python manage.py prototype_fiche_suivi --action inject --run UUID_RENVOYE
+python manage.py prototype_fiche_suivi --action check --run UUID_RENVOYE
+python manage.py prototype_fiche_suivi --action inject --run UUID_RENVOYE --date 2026-11-24 --complements non --cs oui
+python manage.py prototype_fiche_suivi --action recover --run UUID_RENVOYE
+```
+
+Word ouvert : `check` et `inject` doivent renvoyer `deferred_locked`, sans
+écriture. Word fermé : `check` doit renvoyer `exclusive_lock_available`.
+Une valeur modifiée ou vidée manuellement dans Word, enregistrée puis fermée,
+reste préservée aux injections suivantes. Chaque occurrence est indépendante.
+
+Chaque opération contient `backup.docx`, `prepared.docx`, `intent.json`, puis
+`result.json` si le résultat est connu. Sauvegarde et intention sont écrites
+et relues avant la modification du Word. Le même handle exclusif (`r+b`,
+`share_access=None`) est gardé de la lecture jusqu’au flush et à la vérification.
+Le prototype n’utilise pas `~$` comme preuve de disponibilité et ne libère pas
+son verrou pour remplacer ensuite le fichier.
+
+La récupération ne réécrit jamais le document. Elle reconnaît les empreintes
+avant/après (`not_applied` ou `applied`). Toute autre empreinte, même sur un
+DOCX incomplet, donne `needs_review` et bloque les injections suivantes.
+Aucune restauration ambiguë n’est automatisée. L’écriture en place n’est pas
+atomique : un arrêt peut laisser un DOCX incomplet. Les tests d’arrêt de
+processus ne simulent pas une panne réseau, électrique ou physique du NAS.
+
+Le moteur `tracking_sdt.py` n’a aucun accès NAS/BDD. Il suit chaque occurrence
+par partie XML + identifiant Word et mémorise son tag. Les tags répétés sont
+autorisés ; les identifiants dupliqués dans une partie sont signalés. Contrôles
+absents ou renommés : aucune recréation. Dates `dd/MM/yy` et `dd/MM/yyyy` :
+comparaison ISO et mise à jour du texte et de `fullDate`. Booléens : choix Word
+oui/non. Placeholders : distingués des saisies. Contenus complexes (imbrication,
+plusieurs paragraphes, révisions, liaisons XML, images…) : préservés et signalés.
+
+Tests isolés, sans accès BDD/NAS :
+
+```powershell
+python -m tests tests.unit.admin.test_tracking_sdt tests.unit.admin.test_tracking_prototype
+```
+
+Ce prototype n’active pas encore les tables métier, les sources de dossier,
+la création à réception, le timer, le back office ou le bloc sous `nav_top`.
+
+## Fiche de suivi : persistance et configuration
+
+Exécuter manuellement `sql/generation_doc/0031_fiche_suivi_configuration.sql`
+en DEV avant de démarrer cette version du code. Le même script est destiné à
+la PROD au déploiement, après validation de l’ensemble de la fonctionnalité.
+Prérequis : scripts de génération jusqu’à 0030 et équipes/groupes (0050).
+Les modèles restent `managed=False` : `manage.py migrate` ne les crée pas.
+
+Le script ajoute `usage` et `sources_suivi` à `DocumentTemplate`, crée la nature
+non acte « Fiche de suivi » et un template initial **inactif**, pointant sur
+`Templates/fiche_de_suivi_controles.docx`. Il ne remplace pas un template déjà
+configuré et ne crée aucune fiche de dossier ni aucun fichier NAS. Une
+réexécution conserve les personnalisations. Si la nature existe comme acte ou
+inactive, le script s’arrête pour correction, sans la modifier silencieusement.
+
+Une seule table nouvelle, `generation.fiche_suivi`, suit chaque dossier :
+template choisi, référence à la génération initiale (nullable avant création),
+statut, révisions demandée/traitée, réservation avec jeton et échéance,
+tentatives, échéance de reprise, erreur, état JSON des occurrences,
+snapshot du modèle et intention d’écriture. Le chemin reste dans `Document`
+via `DocumentGeneration`, sans duplication. Les modèles utilisés sont protégés
+contre la suppression ; le diagnostic des fiches est en lecture seule dans
+l’admin Django. Le script 0099 inclut désormais les droits sur cette table ;
+les deux GRANT ciblés sont également indiqués à la fin de 0031.
+
+Dans Back office → Documents → Templates, sélectionner « Tous les templates »
+ou « Inactifs » pour retrouver la fiche initiale. Actualiser son analyse puis
+ouvrir le crayon des informations du modèle. Le champ **Utilisation** distingue
+génération classique et fiche synchronisée. Les sources se choisissent par tag
+dans les menus **Informations des contrôles Word**, avec les catégories AGIDA
+existantes. L’analyse affiche le nombre d’occurrences, les sources et les
+incompatibilités, sans traiter les SDT comme des expressions docxtpl.
+
+Les associations utilisent directement les informations contrôlées de
+`catalogue_sources.py` ; aucun doublon de balise AGIDA globale n’est créé.
+`TemplateBalise` reste l’inventaire des tags détectés. Les tags SDT peuvent être
+différents des codes des sources : par exemple `dossier.date_reception` →
+`date.reception_dossier`. Les sélecteurs de date et Oui/Non sont contrôlés par
+rapport au type de leur source. Les données encore inconnues au stade de
+réception ne rendent pas la configuration du modèle invalide.
+
+Les douze associations initiales sont dans `tracking_configuration.DEFAULT_SOURCES`
+et dans le script SQL. Notamment :
+
+- `dossier.date_passage_instruction` → premier passage en instruction (« Date de l’AR »).
+- `dossier.date_reponse_avis_cs` → `date.reponse_cs`, date du même avis que « Réponse du CS ».
+- `dossier.date_avis_cs`, lorsqu’il est utilisé, reste destiné à `date.dernier_avis_cs` (envoi au CS).
+- `dossier.equipe` → service ou secteur du groupe instructeur.
+
+La date de réponse du CS n’utilise jamais une date d’envoi en repli. Les erreurs
+de résolution sont signalées séparément : elles ne deviennent pas des valeurs
+vides à injecter. Un modèle spécifique à la démarche est prioritaire sur un
+modèle global ; plusieurs modèles actifs de même priorité provoquent une
+erreur explicite. Le snapshot copié à la création fige les associations et
+l’inventaire ; une réanalyse du modèle ne migre pas les fiches existantes.
+
+Les templates de fiche sont exclus de la génération classique, y compris en
+accès direct à son URL. Cette étape ne crée aucun timer, n’enfile aucun dossier
+et n’ajoute pas encore le bloc de consultation sous `nav_top`.
+
+Tests de cette configuration :
+
+```powershell
+python -m tests tests.unit.admin.test_tracking_configuration tests.interface.back_office.test_tracking_template
+```
+
+### Traitement automatique des fiches en DEV
+
+Sur la page d'instruction, un contrôle toutes les 60 secondes est actif tant
+que l'onglet est visible et que la fiche courante est un DOCX actualisable.
+Il n'est pas installé pour un PDF. Le serveur revérifie le format, l'état du
+cycle, l'archivage et le paramètre d'activation à chaque appel, puis lance le
+traitement seulement si le délai d'une minute et l'échéance de reprise sont
+atteints. Aucun traitement NAS n'est exécuté directement dans l'appel HTTP.
+
+#### Socle des cycles signés (0034)
+
+Après 0034, appliquer également `0035_fiche_suivi_deposant.sql` avant démarrage
+du nouveau code. Le déposant initial est mémorisé lors de la confirmation du
+PDF. Seuls ce déposant et un superutilisateur peuvent remplacer la fiche depuis
+le bloc d'instruction (contrôle serveur, formulaire CSRF, validation PDF).
+Les anciens dépôts sans auteur connu sont remplaçables par un superutilisateur
+uniquement ; aucun auteur n'est déduit arbitrairement de l'historique.
+
+Le nom du PDF publié est `Fiche_de_suivi_NUMERO.pdf`. Le remplacement déplace
+d'abord le précédent PDF dans Work avec un suffixe disponible, puis publie le
+nouveau à la racine. Le document courant garde sa référence BDD et le déposant
+initial reste inchangé, même si le remplaçant est un superutilisateur. Le journal
+permet de reprendre avec le même fichier après une interruption, sans archiver
+une seconde fois le nouveau PDF. Aucun fichier existant n'est écrasé.
+
+Appliquer `sql/generation_doc/0034_fiche_suivi_cycles.sql` après 0033 et avant
+démarrage de ce code. Le module `tracking_cycle.py` prépare le dépôt et la
+réouverture, conserve un journal avant les opérations NAS et utilise le même
+verrou PostgreSQL que le worker. Un cycle en dépôt, signé ou en réouverture
+n'est plus synchronisé. Le worker relit ce verrouillage après acquisition,
+afin de neutraliser les anciennes réservations.
+
+Le PDF courant est destiné à la racine du dossier ; son ancien exemplaire sera
+déplacé vers Work lors d'une réouverture. Le déplacement sans remplacement
+refuse les collisions et les fichiers verrouillés. Sa reprise compare les
+empreintes source/destination ; un état ambigu bloque. Le journal reste présent
+tant que la transaction métier n'est pas confirmée. Une annulation peut ramener
+le PDF à sa place, sans effacer le journal si ce retour échoue.
+
+Les confirmations doivent se faire dans la transaction métier de la vue :
+`confirm_signature` après passage à « Acte à envoyer », `confirm_reopening`
+après retour local à « En instruction ». Les préparations NAS précèdent cette
+transaction et, pour une réouverture, l'appel DN. La remise à zéro retire les
+anciennes références BDD et programme un DOCX neuf, sans supprimer les fichiers.
+Un retour intermédiaire après avis/compléments conserve son cycle. Les noms
+DOCX et les PDF déplacés prennent un suffixe disponible `_2`, `_3`, etc.
+
+Le formulaire de dépôt de l'acte signé impose la fiche PDF lorsque la
+fonctionnalité est active. Le serveur vérifie l'extension, la taille (25 Mio),
+la structure et les pages du PDF avec `pypdf` ; les documents chiffrés sont
+refusés. Installer les dépendances de `requirements.txt` au déploiement.
+Le PDF préparé est publié à la racine avant la transaction de confirmation
+de l'acte. Un échec conserve le journal : soumettre à nouveau le même PDF
+reprend l'opération sans nouvelle copie à la racine. Un PDF différent est
+refusé tant que ce dépôt reste en attente de résolution.
+
+Le retour en instruction d'un cycle terminé prépare le déplacement avant DN.
+Un refus métier explicite annule la transaction et remet le PDF à sa place.
+Une erreur dont l'issue DN est incertaine conserve le journal pour une reprise,
+sans prétendre annuler l'opération distante. Les traitements locaux du retour
+et le nettoyage de la fiche sont confirmés dans une même transaction.
+Les tests ne remplacent pas le test SMB réel d'un déplacement de PDF ouvert.
+
+`FICHE_SUIVI_ENABLED=true` est l'interrupteur de la fonctionnalité complète.
+Sans cette activation, les événements et consultations ne lancent aucun
+traitement, le bloc d'instruction et les fiches dans l'historique sont masqués,
+et les accès aux fichiers des fiches sont refusés. La configuration du modèle
+reste disponible en back-office avec un rappel rouge sur sa fiche.
+Redémarrer les processus Django après modification du paramètre. Cette
+désactivation ne supprime ni les fichiers ni les données de suivi existants.
+
+**Mode retenu : consultation du dossier, sans timer.** Avec
+`FICHE_SUIVI_ENABLED=true`, une page HTML de dossier ouverte par un utilisateur
+connecté déclenche une vérification après sa réponse. Si la dernière réussite
+remonte à plus d'une minute, la fiche DOCX active est mise en attente puis traitée par un
+thread selon le mécanisme déjà utilisé par la synchronisation AGIDA. Le NAS
+n'est pas lu dans la requête web. Une réservation PostgreSQL avant lancement
+évite les traitements simultanés. Les événements métier continuent à alimenter
+la file. Une tentative différée attend une prochaine consultation et respecte
+son échéance. Une fiche à vérifier n'est pas débloquée automatiquement.
+
+Seuls les dossiers DN (`instruction.dossier`) dont l'étape n'est pas marquée
+`est_archivage` sont concernés ; un DN lié à DM reste éligible. Un DM orphelin
+(`DossierManifSportive`) n'est jamais sélectionné. Une fiche absente peut être
+programmée à l'ouverture si un modèle actif et valide s'applique. Les documents
+des dossiers archivés restent consultables mais ne sont plus traités par la file.
+En cas d'arrêt du processus web, la réservation expirée pourra être reprise à
+la prochaine visite. Sans visite et sans ordonnanceur, il n'y a pas de reprise
+autonome garantie. Aucun timer systemd n'est nécessaire dans ce mode.
+
+**Droits au déploiement DEV et PROD :** après les migrations de schéma, exécuter
+obligatoirement `sql/generation_doc/0099_droits_role_django.sql` avec le propriétaire
+des objets ou un administrateur, avant de démarrer Django. Renseigner `role_django`
+avec `BDD_USER` de la cible : `autorisations` en DEV, `autorisations_prod` en PROD.
+Le script refuse le placeholder et vérifie les droits sur les tables et séquences,
+y compris `fiche_suivi`. Les droits accordés en DEV ne se propagent pas en PROD.
+
+Appliquer manuellement, dans cet ordre, les scripts SQL `0031`, `0032`, puis
+`0033_fiche_suivi_empreinte_sources.sql` de `sql/generation_doc`, avec les droits
+indiqués. Le code reste inactif tant que `FICHE_SUIVI_ENABLED=true` n'est pas
+fourni à Django. Cette phase est strictement limitée à `DJANGO_ENV=dev`.
+
+La réception complète programme la création. Les changements de dossier,
+d'actions, d'affectations, d'avis et des références utilisées programment une
+synchronisation **après validation de la transaction**. Ils n'ouvrent pas Word.
+Le worker réserve uniquement les fiches arrivées à échéance, par lots de 25,
+avec réservation de 15 minutes, token et verrou PostgreSQL par fiche.
+
+Premier essai limité à un dossier (flag activé seulement dans le processus
+utilisé ; ne pas installer les timers avant validation) :
+
+```text
+python manage.py synchroniser_fiches_suivi --rattrapage --dossier 34865338
+python manage.py synchroniser_fiches_suivi --execute --demander --dossier 34865338 --limit 1
+python manage.py synchroniser_fiches_suivi --dossier 34865338
+```
+
+Sans `--execute`, la commande n'écrit ni en BDD ni sur le NAS. La simulation
+de rattrapage résout les sources ; la simulation normale liste les états.
+La première création associe le fichier à `Document`, `DossierDocument` et
+`DocumentGeneration`, dans `Work`, sans numéro d'acte. Un fichier déjà présent
+sans journal de création correspondant n'est jamais écrasé ni adopté.
+
+Les mises à jour conservent le verrou SMB exclusif pendant la lecture,
+l'injection et la vérification. Word ouvert provoque un report automatique
+(3, 6, 12 puis 15 minutes). Les autres erreurs sont réessayées avec un délai
+croissant plafonné à une heure. Sauvegarde et préparation immuables dans
+le journal PostgreSQL précèdent toute écriture. Les versions avant/après sont
+encodées dans ce journal et libérées à la confirmation ; aucun dossier
+`.agida_suivi` n'est créé dans Work. Une publication utilise un fichier temporaire
+sur le même partage, renommé sans écrasement puis nettoyé. Les anciens journaux
+référençant des fichiers NAS restent lisibles pour leur reprise.
+Une interruption avec empreinte avant/après reconnue permet la reprise.
+Une version inconnue, un contrôle manquant ou un fichier disparu passent en
+`a_verifier`, sans restauration ni régénération automatique. Les modifications
+manuelles, y compris les valeurs vidées, restent prioritaires par occurrence.
+
+Après examen humain, `--execute --reprendre --dossier NUMERO` reprogramme une
+fiche sans effacer ses preuves : une ambiguïté encore présente bloquera à nouveau.
+Le journal conserve les versions nécessaires tant que l'opération n'est pas
+confirmée, puis les libère. Une évolution du modèle ne remplace pas les snapshots
+des fiches déjà créées.
+
+Tests du worker et de la reprise :
+
+```text
+python -m tests tests.unit.admin.test_tracking_worker tests.unit.admin.test_tracking_sdt tests.unit.admin.test_tracking_prototype
+```
+# Passage global de la file des fiches de suivi
+
+En plus du controle du dossier consulte, une page HTML AGIDA chargee par un
+utilisateur connecte peut lancer un passage global en arriere-plan si le dernier
+passage termine date de plus d'une heure. Ce mecanisme depend de
+`FICHE_SUIVI_ENABLED` et conserve la restriction DEV actuelle.
+
+L'etat unique `generation.fiche_suivi_synchronisation` conserve la derniere
+execution terminee, une reservation temporaire et la derniere erreur. La
+reservation est renouvelee pendant le traitement ; apres une interruption,
+une nouvelle visite peut reprendre une reservation expiree (30 minutes).
+Chaque fiche garde aussi sa reservation propre, partagee avec le traitement
+sur consultation. Une fiche n'est essayee qu'une fois par passage.
+
+Ce passage traite uniquement les fiches deja en attente et arrivees a echeance,
+non archivees, en cycle actif, avec un DOCX (ou en attente de creation initiale).
+Les fiches signees, PDF et a verifier sont exclues. Les echecs de verrouillage
+conservent leur delai de nouvelle tentative et n'empechent pas le passage sur
+les autres fiches. Il ne compare pas toutes les sources des fiches synchronisees.
+Sans visite, aucun passage global n'est lance.
+
+Avant de demarrer ce code, executer `0036_fiche_suivi_synchronisation.sql`, puis
+`0099_droits_role_django.sql` avec le role de l'environnement. Aucun service
+systemd n'est necessaire.
+
+# Journal de generation
+
+`logs/generation.log` regroupe les traces INFO, WARNING et ERROR du package
+`document_generation` (fiches de suivi incluses), ainsi que des vues
+`backoffice.views.documents` et `backoffice.views.balises`. Il est accessible
+dans `/gestion_logs/?type=GENERATION`. Chaque ligne indique le module emetteur.
+Pour les nouveaux modules de generation, utiliser `logging.getLogger(__name__)`
+dans ce package : le routage est automatiquement herite. Les modules futurs
+ajoutes dans un autre package doivent etre rattaches au meme handler dans
+`LOGGING`. Ne pas journaliser le contenu des documents ni les valeurs saisies.
+
+# Catalogue partage des tags Word
+
+Le back-office `/#documents/tags` gere les noms des controles de contenu Word,
+leurs libelles et leur source AGIDA. Un code identifie une definition partagee.
+Plusieurs tags peuvent pointer vers la meme information AGIDA, egalement
+utilisable par une balise docxtpl. Les tags n'ont pas de source formulaire ou
+manuelle. Leur nom est immuable dans le catalogue : pour le changer, creer le
+nouveau tag et modifier le controle dans Word.
+
+Sur un modele, les controles apparaissent dans « Tags du modele », sous les
+informations generales et l'analyse. L'analyse lit `generation.document_tag` et
+reconstruit `sources_suivi` uniquement pour les tags detectes. Ce JSON est une
+copie technique ; il ne constitue plus un catalogue editable par modele.
+Les occurrences multiples conservent leur suivi independant.
+
+Modifier ou supprimer une definition reanalyse ses modeles utilisateurs.
+Les fiches existantes conservent leurs sources dans leur `template_snapshot` :
+la modification du catalogue concerne les prochaines creations. Aucun fichier
+Word existant n'est reecrit par la gestion du catalogue.
+
+Installer `0037_catalogue_tags.sql` puis les droits 0099 avant ce code. Les
+libelles « Controles de contenu Word » et « Balises {{ }} — docxtpl » ne changent
+pas les valeurs techniques `fiche_suivi` et `classique`, ni le cycle metier actuel
+des fiches de suivi. Le back-office reste reserve aux administrateurs en DEV.

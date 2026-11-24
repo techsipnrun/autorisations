@@ -10,6 +10,7 @@ with patch("dotenv.load_dotenv"), patch("dotenv.dotenv_values", return_value={})
 
 SECRET_KEY = "tests-only-not-for-deployment"
 ENVIRONMENT = "test"
+FICHE_SUIVI_ENABLED = False
 DEBUG = False
 ALLOWED_HOSTS = ["testserver", "localhost", "127.0.0.1"]
 DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}}

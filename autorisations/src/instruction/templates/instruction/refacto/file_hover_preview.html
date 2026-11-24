@@ -11,9 +11,11 @@
             </a>
         {% endif %}
 
+        {% if not preview_first and not copy_path %}
         <a href="{{ document_url }}?download=1" class="document-download-link" title="Télécharger le document" aria-label="Télécharger {{ libelle }}">
             <img src="{% static 'instruction/img/download.png' %}" alt="" class="document-action-icon">
         </a>
+        {% endif %}
 
         {% if type_apercu %}
             <button
@@ -29,6 +31,26 @@
             <span class="document-apercu-popover" role="tooltip">
                 <span class="document-apercu-chargement">Chargement de l’aperçu…</span>
             </span>
+        {% endif %}
+
+        {% if copy_path %}
+            <button type="button" class="fiche-suivi-icone" data-chemin="{{ copy_path }}"
+                    onclick="copierPath(this, this.dataset.chemin)" title="Copier l’emplacement" aria-label="Copier l’emplacement du fichier">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V3H3v13h5"/></svg>
+            </button>
+            <span class="fiche-suivi-copie-feedback copie-feedback" role="status">Emplacement copié</span>
+        {% elif preview_first %}
+            <a href="{{ document_url }}?download=1" class="document-download-link" title="Télécharger le document" aria-label="Télécharger {{ libelle }}">
+                <img src="{% static 'instruction/img/download.png' %}" alt="" class="document-action-icon">
+            </a>
+        {% endif %}
+
+        {% if tracking_replace %}
+            <button type="button" class="remplacer-acte-toggle fiche-suivi-remplacer"
+                    aria-expanded="false" aria-controls="fiche-suivi-remplacement"
+                    title="Remplacer la fiche de suivi signée" aria-label="Remplacer la fiche de suivi signée">
+                <img src="{% static 'instruction/img/modifier.svg' %}" alt="" class="document-action-icon">
+            </button>
         {% endif %}
 
         {% if correction_form_id %}

@@ -79,11 +79,15 @@
             input.disabled=!visible;
         }
         for(const value of form.querySelectorAll('[data-information-value]')) {
-            value.closest('.information-value').hidden=!truth(evaluate(conditions.rules[value.dataset.code],values));
+            const row=value.closest('.information-value');
+            row.hidden=row.dataset.emptyKnown==='true' || !truth(evaluate(conditions.rules[value.dataset.code],values));
         }
     }
     function refreshValidity() {
         refreshConditions();
+        for(const button of form.querySelectorAll('[data-known-reset]')) {
+            button.hidden=!button.control.dataset.defaultValue.trim() || button.control.value===button.control.dataset.defaultValue;
+        }
         const fields=[...form.querySelectorAll('input,select,textarea')];
         let valid=fields.filter(field=>!field.disabled).every(field=>field.validity.valid && (!field.required || field.value.trim()!==''));
         for(const group of form.querySelectorAll('[data-repeated-text]')) {
@@ -160,12 +164,26 @@
         renumber();
     });
     const flag=form.querySelector('[name="edit_known"]');
+    const version=document.createElement('input');version.type='hidden';version.name='known_values_version';version.value='2';form.append(version);
+    for(const input of form.querySelectorAll('[data-known-id]')) {
+        const origin=document.createElement('input');origin.type='hidden';origin.name=`known_origin_${input.dataset.knownId}`;
+        origin.value=input.dataset.knownOrigin || 'auto';form.append(origin);input.originControl=origin;
+        const recordOrigin=()=>{
+            origin.value=input.dataset.restoringDefault==='1' ? 'auto' : 'manual';
+            const groupFlag=input.closest('.known-information')?.querySelector('[name^=edit_known_]');
+            if(groupFlag) groupFlag.value='1';
+            form.querySelector('[name=edit_known]').value='1';
+        };
+        input.addEventListener('input',recordOrigin);
+        input.addEventListener('change',recordOrigin);
+    }
     const groups=[...form.querySelectorAll('.known-information')].map(block=>{
         const editor=block.querySelector('[data-known-editor]'),display=block.querySelector('[data-known-display]');
-        const inputs=[...editor.querySelectorAll('input,select,textarea')];
+        const inputs=[...block.querySelectorAll('[data-known-id]')];
         const groupFlag=block.querySelector('[name^=edit_known_]');
         return {block,editor,display,inputs,flag:groupFlag,pencil:block.querySelector('.edit-known'),
-                saved:inputs.map(input=>input.value),active:groupFlag?.value==='1'};
+                missing:block.querySelector('[data-known-missing]'),
+                saved:inputs.map(input=>input.value),savedOrigins:inputs.map(input=>input.originControl?.value),active:groupFlag?.value==='1'};
     });
     const manualValues=()=>[...form.querySelectorAll('input,select,textarea')].filter(input=>input.name.startsWith('balise_') || ['number_selection','output_filename'].includes(input.name)).map(input=>[input.name,input.value]);
     const initialManual=JSON.stringify(manualValues());
@@ -181,28 +199,113 @@
         group.pencil?.setAttribute('aria-expanded',String(editing));
         group.editor.hidden=!editing;group.display.hidden=editing;
         group.editor.querySelector('fieldset').disabled=!(editing || group.active);
+        placeConditionalFields(group,editing);
         if(group.flag) group.flag.value=editing || group.active ? '1' : '0';
         flag.value=groups.some(item=>item.flag?.value==='1') ? '1' : '0';
         refreshValidity();if(editing) group.inputs[0]?.focus();
     }
+    function placeConditionalFields(group,editing) {
+        if(!group.missing) return;
+        const grid=(editing ? group.editor : group.display).querySelector('.known-fields-grid');
+        if(!group.records) {
+            group.records=group.inputs.map(input=>{
+                const row=input.closest('.field');
+                let displayRow=[...group.display.querySelectorAll('[data-information-value]')]
+                    .find(value=>value.dataset.code===input.dataset.baliseCode)?.closest('.information-value');
+                if(!displayRow) {
+                    displayRow=document.createElement('div');displayRow.className='information-value';
+                    const title=document.createElement('dt'),value=document.createElement('dd');
+                    const label=row.querySelector('label').cloneNode(true);label.querySelector('[data-field-status]')?.remove();
+                    title.textContent=label.textContent.trim();value.dataset.informationValue='';value.dataset.code=input.dataset.baliseCode;
+                    displayRow.append(title,value);group.display.querySelector('.known-fields-grid').append(displayRow);
+                }
+                return {input,row,displayRow};
+            });
+        }
+        // Order logical fields once, independently of their editable/read-only representation.
+        if(!group.orderedRecords) {
+            const code=record=>record.input.dataset.baliseCode;
+            const byCode=new Map(group.records.map(record=>[code(record),record]));
+            function references(rule) {
+                if(!Array.isArray(rule)) return [];
+                if(rule[0]==='value') return [rule[1]];
+                return rule.flatMap(references);
+            }
+            const ordered=[],visited=new Set();
+            function place(record) {
+                if(visited.has(record)) return;
+                visited.add(record);
+                const parents=[...new Set(references(conditions.rules[code(record)]))]
+                    .map(parent=>byCode.get(parent)).filter(parent=>parent && parent!==record);
+                parents.forEach(place);
+                const anchor=parents.at(-1);
+                const index=anchor ? ordered.indexOf(anchor)+1 : ordered.length;
+                ordered.splice(index,0,record);
+            }
+            group.records.forEach(place);
+            group.orderedRecords=ordered;
+        }
+        const editorGrid=group.editor.querySelector('.known-fields-grid');
+        for(const record of group.orderedRecords) {
+            const empty=!record.input.value.trim() || !record.input.validity.valid;
+            record.displayRow.dataset.emptyKnown=String(empty);
+            record.displayRow.hidden=empty;
+            editorGrid.append(record.row);
+            if(editing || !empty) grid.append(editing ? record.row : record.displayRow);
+            else grid.append(record.row);
+        }
+    }
     for(const group of groups) {
-        const cancel=()=>{group.inputs.forEach((input,i)=>{input.value=group.saved[i];});toggleEdition(group,false);};
+        placeConditionalFields(group,!group.editor.hidden);
+        refreshKnownDisplay(group);
+        for(const input of group.inputs) input.addEventListener('focusout',()=>{
+            if(!group.editor.hidden || !input.value.trim() || !input.validity.valid) return;
+            group.active=true;
+            group.saved=group.inputs.map(input=>input.value);
+            group.savedOrigins=group.inputs.map(input=>input.originControl?.value);
+            refreshKnownDisplay(group);toggleEdition(group,false);
+        });
+        for(const input of group.inputs) {
+            if(!input.dataset.defaultValue?.trim()) continue;
+            const button=document.createElement('button');button.type='button';button.dataset.knownReset='';
+            button.className='known-value-reset';button.control=input;
+            button.title='Rétablir la valeur par défaut';button.setAttribute('aria-label',button.title);
+            const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+            svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('width','17');svg.setAttribute('height','17');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.8');svg.setAttribute('aria-hidden','true');
+            const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d','M9 4 4 9l5 5M4 9h10a6 6 0 0 1 0 12h-3');svg.append(path);button.append(svg);
+            button.hidden=input.value===input.dataset.defaultValue;
+            const control=input.closest('.information-control');control.classList.add('has-reset');control.append(button);
+            button.addEventListener('click',()=>{
+                input.dataset.restoringDefault='1';
+                input.value=input.dataset.defaultValue;
+                input.dispatchEvent(new Event('input',{bubbles:true}));
+                input.dispatchEvent(new Event('change',{bubbles:true}));input.focus();
+                delete input.dataset.restoringDefault;
+            });
+        }
+        const cancel=()=>{group.inputs.forEach((input,i)=>{input.value=group.saved[i];if(input.originControl) input.originControl.value=group.savedOrigins[i];});toggleEdition(group,false);};
         group.pencil?.addEventListener('click',()=>group.pencil.getAttribute('aria-expanded')==='true' ? cancel() : toggleEdition(group,true));
         group.block.querySelector('[data-known-cancel]')?.addEventListener('click',cancel);
         group.block.querySelector('[data-known-save]')?.addEventListener('click',()=>{
-            if(group.inputs.some(input=>!input.reportValidity())) return;
             group.saved=group.inputs.map(input=>input.value);group.active=true;
-            group.display.querySelectorAll('dd').forEach(value=>{
-                const input=group.inputs.find(input=>input.dataset.baliseCode===value.dataset.code);
-                if(input) value.textContent=input.tagName==='SELECT' ? input.selectedOptions[0]?.textContent || '\u2014' : input.value || '\u2014';
-            });
+            group.savedOrigins=group.inputs.map(input=>input.originControl?.value);
+            refreshKnownDisplay(group);
             toggleEdition(group,false);
         });
     }
     form.addEventListener('generation-draft-restored',()=>groups.forEach(group=>{
+        placeConditionalFields(group,!group.editor.hidden);
         group.active=group.flag?.value==='1';
         group.saved=group.inputs.map(input=>input.value);
+        group.savedOrigins=group.inputs.map(input=>input.originControl?.value);
+        refreshKnownDisplay(group);
     }));
+    function refreshKnownDisplay(group) {
+        group.display.querySelectorAll('dd').forEach(value=>{
+            const input=group.inputs.find(input=>input.dataset.baliseCode===value.dataset.code);
+            if(input) value.textContent=input.tagName==='SELECT' ? input.selectedOptions[0]?.textContent || '—' : input.type==='date' && input.value ? input.value.split('-').reverse().join('/') : input.value || '—';
+        });
+    }
     window.addEventListener('beforeunload', event => {
         if(window.saveDocumentGenerationDraft?.()) return;
         if (leaving || !hasWork()) return;

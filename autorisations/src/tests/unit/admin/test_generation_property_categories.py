@@ -29,7 +29,7 @@ class PropertyCategoryTests(SimpleTestCase):
         self.assertEqual(set(AVAILABLE_PROPERTIES), set(PROPERTY_LABELS))
         self.assertEqual(set(AVAILABLE_PROPERTIES), set(PROPERTY_DESCRIPTIONS))
         self.assertEqual(set(AVAILABLE_PROPERTIES), set(PROPERTY_CATEGORIES))
-        self.assertEqual([group for group, _ in grouped_property_choices()], ['Année', 'Date', 'Dossier', 'Document', 'Pétitionnaire'])
+        self.assertEqual([group for group, _ in grouped_property_choices()], ['Année', 'Date', 'Dossier', 'Document', 'Pétitionnaire', 'Avis'])
 
     def test_annees_jusqua_cinq_et_pas_de_cache_global(self):
         source=self.source()

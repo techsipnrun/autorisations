@@ -1,5 +1,56 @@
 // Regroupe le code JS mutualisable pour preinstruction_dossier.html et instruction_dosier.html
+document.addEventListener('DOMContentLoaded', () => {
+    let fiche = document.querySelector('[data-tracking-refresh-url]');
+    if (!fiche) return;
+    let stopped = false;
+    let timer;
+    const schedule = () => {
+        if (!stopped) timer = window.setTimeout(check, fiche.hasAttribute('data-tracking-pending') ? 2000 : 60000);
+    };
+    const check = async () => {
+        if (document.hidden) { schedule(); return; }
+        try {
+            const pending = fiche.hasAttribute('data-tracking-pending');
+            const url = new URL(fiche.dataset.trackingRefreshUrl, window.location.href);
+            if (pending) url.searchParams.set('block', '1');
+            const response = await fetch(url, {
+                credentials: 'same-origin', headers: {'X-Requested-With': 'XMLHttpRequest'},
+                signal: AbortSignal.timeout(20000)
+            });
+            if (!response.ok || response.redirected) { stopped = true; return; }
+            const state = await response.json();
+            if (pending && state.html && !state.pending) {
+                const host = document.createElement('div');
+                host.innerHTML = state.html;
+                const next = host.firstElementChild;
+                if (next) {
+                    fiche.replaceWith(next);
+                    fiche = next;
+                    next.querySelectorAll('.document-apercu-trigger').forEach(trigger => window.initialiserApercuDocument?.(trigger));
+                }
+            }
+            if (!state.active_docx && !state.pending) stopped = true;
+        } catch (error) {
+            // Incident temporaire : nouvelle tentative sans recharger la page.
+        } finally { schedule(); }
+    };
+    schedule();
+    window.addEventListener('pagehide', () => { stopped = true; window.clearTimeout(timer); }, {once: true});
+});
 
+// Charger le remplacement de PDF avec le même indicateur que les changements d'étape.
+document.addEventListener('submit', event => {
+    const form = event.target;
+    if (form.id !== 'fiche-suivi-remplacement' || event.defaultPrevented) return;
+    const overlay = document.getElementById('envoi-acte-attente');
+    const title = document.getElementById('attente-action-titre');
+    const detail = document.getElementById('attente-action-detail');
+    if (title) title.textContent = 'Remplacement de la fiche de suivi en cours…';
+    if (detail) detail.textContent = 'Déplacement du précédent PDF dans Work et enregistrement de la nouvelle version.';
+    if (overlay) overlay.hidden = false;
+    const button = form.querySelector('button[type="submit"]');
+    if (button) button.disabled = true;
+});
 
 // ---------------------------------------------------------------------------
 // --------------------- Menu déroulant Etape dossier ------------------------

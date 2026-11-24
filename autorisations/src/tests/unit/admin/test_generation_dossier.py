@@ -48,7 +48,7 @@ class GenerationDossierTests(SimpleTestCase):
         self.assertEqual(context["breadcrumb_items"][-1]["label"], "Génération de fichier")
         self.assertEqual(context["etape_actuelle"].etape, "En instruction")
         self.assertEqual(response["Cache-Control"], "private, no-store")
-        candidates.assert_called_once_with(actif=True, rapport_validation__valide=True)
+        candidates.assert_called_once_with(actif=True, usage=views.DocumentTemplate.Usage.CLASSIQUE, rapport_validation__valide=True)
         generation.assert_not_called()
         get.assert_not_called()
 

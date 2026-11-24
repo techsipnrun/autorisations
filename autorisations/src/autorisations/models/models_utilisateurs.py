@@ -211,9 +211,25 @@ class DestinataireNotification(models.Model):
         return self.libelle
 
 
+class Equipe(models.Model):
+    id = models.AutoField(primary_key=True)
+    nom = models.CharField(max_length=100, unique=True)
+
+    class Meta:
+        managed = False
+        db_table = '"utilisateurs"."equipe"'
+        ordering = ['nom']
+        verbose_name = 'équipe'
+        verbose_name_plural = 'équipes'
+
+    def __str__(self):
+        return self.nom
+
+
 class Groupeinstructeur(models.Model):
     id = models.AutoField(primary_key=True)
     nom = models.CharField(unique=True)
+    id_equipe = models.ForeignKey(Equipe, models.SET_NULL, db_column='id_equipe', blank=True, null=True)
 
     class Meta:
         managed = False
