@@ -26,7 +26,7 @@
     <script src="https://unpkg.com/leaflet.browser.print/dist/leaflet.browser.print.min.js" defer></script>
     <script src="{% static 'instruction/js/cartographie.js' %}?v=5" defer></script>
     <script src="{% static 'backoffice/js/back_office_cartographie.js' %}?v=13" defer></script>
-{% if generation_documents_dev %}<link rel="stylesheet" href="{% static 'backoffice/css/back_office_documents.css' %}?v=39"><script src="{% static 'backoffice/js/back_office_documents.js' %}?v=34" defer></script>{% endif %}
+{% if generation_documents_dev %}<link rel="stylesheet" href="{% static 'backoffice/css/back_office_documents.css' %}?v=46"><script src="{% static 'backoffice/js/back_office_documents.js' %}?v=36" defer></script>{% endif %}
 </head>
 <body>
     <div class="back-office-layout">
@@ -447,7 +447,7 @@
                 {% include "backoffice/back_office_documents.html" %}
                 {% include "backoffice/back_office_balises.html" %}
                 {% include "backoffice/back_office_tags.html" %}
-                <script src="{% static 'backoffice/js/back_office_tags.js' %}?v=2" defer></script>
+                <script src="{% static 'backoffice/js/back_office_tags.js' %}?v=15" defer></script>
                 <script src="{% static 'backoffice/js/back_office_balises.js' %}?v=21" defer></script>
             {% endif %}
         </main>

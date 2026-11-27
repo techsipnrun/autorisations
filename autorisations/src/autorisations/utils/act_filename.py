@@ -37,7 +37,7 @@ def render_act_filename(nature, numero, *, dossier=None, today=None, day_month=N
     if '{dossier.numero}' in pattern:
         values['dossier.numero'] = getattr(dossier, 'numero', '')
     if '{beneficiaire.identite}' in pattern:
-        from document_generation.services.filename import resolve_filename
+        from document_generation.services.files.filename import resolve_filename
         try:
             values['beneficiaire.identite'] = resolve_filename('{beneficiaire.identite}.docx', dossier)[:-5]
         except (ValueError, AttributeError) as exc:

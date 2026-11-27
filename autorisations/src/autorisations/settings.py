@@ -53,6 +53,7 @@ if ENVIRONMENT == "dev":
     INSTALLED_APPS.append('document_generation.apps.DocumentGenerationConfig')
 
 MIDDLEWARE = [
+    'backoffice.middleware.BackOfficeLoggingMiddleware',
     'document_generation.middleware.TrackingVisitMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -229,6 +230,10 @@ LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
     'formatters': {
+        'backoffice': {
+            'format': '{asctime} {levelname} [{bo_section}] user={bo_user} user_id={bo_user_id} {bo_method} {bo_path} [{name}] {message}',
+            'style': '{',
+        },
         'generation': {
             'format': '{asctime} {levelname} [{name}] {message}',
             'style': '{',
@@ -238,7 +243,13 @@ LOGGING = {
             'style': '{',
         },
     },
+    'filters': {'backoffice_context': {'()': 'backoffice.logging.BackOfficeContextFilter'}},
     'handlers': {
+        'backoffice_file': {
+            'level': 'WARNING', 'class': 'logging.FileHandler',
+            'filename': 'logs/backoffice.log', 'encoding': 'utf-8',
+            'formatter': 'backoffice', 'filters': ['backoffice_context'],
+        },
         'generation_file': {
             'level': 'INFO',
             'class': 'logging.FileHandler',
@@ -310,6 +321,7 @@ LOGGING = {
         },
     },
     'loggers': {
+        'backoffice': {'handlers': ['backoffice_file'], 'level': 'WARNING', 'propagate': False},
         # Les modules futurs utilisant getLogger(__name__) heritent de ce routage.
         'document_generation': {
             'handlers': ['generation_file'],
@@ -369,6 +381,12 @@ LOGGING = {
         }
     }
 }
+
+# Capturer aussi les erreurs des services appeles par le back-office, sans
+# changer leurs destinations habituelles. Le filtre exclut les autres requetes.
+for logger_config in LOGGING['loggers'].values():
+    if 'backoffice_file' not in logger_config['handlers']:
+        logger_config['handlers'].append('backoffice_file')
 
 #Choix entre l'authentification LDAP ou classique via Django
 

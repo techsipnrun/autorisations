@@ -1,3 +1,79 @@
+## Organisation du code
+
+Les services sont regroupes par responsabilite dans `sources/`, `templates/`,
+`rendering/`, `generation/`, `files/` et `tracking/`.
+Voir [le guide des services](services/README.md) pour les chemins et imports.
+Les anciens imports restent compatibles via `services/_compat/`.
+
+### Tag formulaire Date ou periode
+
+Apres installation SQL 0039, 0040 puis des droits 0099, creer manuellement le tag
+`form.dates_du_projet` dans le catalogue Tags. Choisir « Information du formulaire ».
+Le seul resultat formulaire disponible est « Date ou periode » : par demarche,
+selectionner un champ Date/Date et heure et eventuellement un second champ de fin.
+Choisir ensuite "Date ou periode de l'activite" dans Information du formulaire.
+Toutes les demarches sont affichees par defaut. Les deux menus multichoix
+regroupent les champs par demarche, avec cases a cocher et filtre Date / Date et heure.
+Les menus sont repliables ; les dates de fin sans debut associe sont desactivees.
+Plusieurs champs de debut et de fin sont possibles par demarche : le minimum
+des dates de debut et le maximum des dates de fin renseignes sont retenus.
+Les reponses vides sont ignorees ; si les deux bornes sont le meme jour, une
+seule date est affichee. Les anciens snapshots a champ unique restent lisibles. Le filtre de demarches
+conserve les correspondances deja selectionnees. Aucun tag n'est cree par le script SQL.
+
+Dans Word, utiliser un controle de contenu **Texte**, pas un controle Date,
+car le resultat peut contenir une periode. Exemples : `12/06/26` ou
+`12/06/26 - 14/06/26`. Meme jour : une seule date. Seule une date renseignee :
+une date. Sans correspondance de demarche ou sans reponse : vide. La derniere
+reponse de chaque champ est retenue ; une reponse effacee n'est pas remplacee
+par une ancienne. Les heures avec fuseau sont converties dans celui de
+l'application, les heures naives sont considerees locales, puis les heures
+ne sont pas affichees. Une fin anterieure au debut ou une valeur invalide est
+signalee sans injection vide ni ecrasement du Word.
+
+Les correspondances sont figees dans `template_snapshot.sources` a la creation
+de chaque fiche, comme les sources AGIDA. Une modification du catalogue ne
+reconfigure donc pas les fiches existantes : les nouvelles fiches utiliseront
+les nouvelles correspondances. Les saisies manuelles Word restent prioritaires.
+
+### Informations AGIDA supplementaires
+
+Le catalogue commun des balises et des tags propose :
+
+- `beneficiaire.identite` : raison sociale, puis organisation, puis NOM Prenom ;
+  vide si aucune information n'est renseignee.
+- `dossier.nom_parlant` : uniquement `nom_dossier_plus_parlant`, sans repli.
+- `demarche.delai_minimal_instruction` : `delais_jours_instruction` de la
+  demarche du dossier ; valeur entiere, nulle si absente (0 reste 0).
+
+Les descriptions des deux menus proviennent du meme catalogue. Toutes les
+informations AGIDA sont compatibles avec les tags, sauf `document.numero`,
+qui necessite une reservation propre a une generation manuelle. Cette exception
+est declaree par `AgidaProperty.tag_compatible` et verifiee cote serveur.
+Une modification de la demarche met les fiches existantes concernees en attente.
+
+`dossier.valide_avant_signature` renvoie True (affiche Oui) ou None (vide),
+jamais False. La source verifie l'etape courante et la derniere action parmi
+validation avant signature, passage/repassage en instruction et demande de
+validation. Les etapes ulterieures reconnues sont la relecture qualite,
+l'attente de signature, l'acte a envoyer, la publication RAA et les etapes
+d'archivage. Un raccourci vers ces etapes sans validation du parcours courant
+ne suffit pas. Une validation avant demande d'avis ne compte pas.
+
+Les informations CESC sont communes aux balises et tags :
+`date.dernier_avis_cesc`, `avis.cesc` et `avis.reponse_cesc`.
+Elles ne prennent en compte que les avis envoyes, lies directement au dossier
+ou via DossierAvis. L'expert doit etre externe et son contact doit porter le
+nom complet du Conseil economique social et culturel ou le sigle CESC dans sa
+raison sociale ou son organisation (accents, casse et ponctuation neutralises).
+La date CESC est la derniere `date_demande_avis` disponible ; la colonne
+`date_transmission_cs`, specifique au CS, n'est pas utilisee pour le CESC.
+Sans date disponible, les informations de date CS et CESC sont vides.
+La reponse CESC est celle du dernier avis avec reponse reconnue, trie par date
+de reponse, a defaut de demande, puis identifiant. Un avis sans reponse ne masque
+pas une reponse exploitable plus ancienne. Sans avis CESC, le booleen vaut Non,
+et la date et la reponse restent vides. Aucun script SQL n'est necessaire.
+
 # Configuration des obligations et du catalogue AGIDA
 
 Les valeurs connues AGIDA/formulaire sont résolues à chaque requête. Les dates
@@ -28,12 +104,12 @@ reçoivent la règle du template avant toute validation, formulaire ou aperçu.
 
 Pour ajouter une nouvelle **information AGIDA** :
 
-1. Écrire une fonction dans `services/providers.py`, recevant un
+1. Écrire une fonction dans `services/sources/providers.py`, recevant un
    `ResolutionSource`. Elle lit uniquement les données du dossier concerné,
    retourne `None` si la valeur est absente et signale les identités ambiguës.
    Les lectures réutilisables peuvent être mises en cache sur ce `ResolutionSource`,
    jamais globalement entre dossiers.
-2. Importer cette fonction dans `services/catalogue_sources.py` et ajouter une
+2. Importer cette fonction dans `services/sources/catalogue_sources.py` et ajouter une
    seule entrée dans `AGIDA_PROPERTIES`, avec un identifiant technique stable,
    un libellé, une description des règles de repli, une catégorie et la fonction.
    Les catégories actuelles sont Année, Date, Dossier, Document et Pétitionnaire.
@@ -410,7 +486,7 @@ seul bénéficiaire grâce à `distinct()`. Plusieurs contacts distincts provoqu
 `BeneficiaireAmbiguError`. Aucun bénéficiaire donne des valeurs `None`.
 Les erreurs techniques ne sont pas transformées en valeurs absentes.
 
-Pour ajouter une balise connue : écrire une fonction dans `services/providers.py`,
+Pour ajouter une balise connue : écrire une fonction dans `services/sources/providers.py`,
 l'enregistrer dans `KNOWN_PROVIDERS` et ajouter son entrée au catalogue via l'admin
 ou un script SQL dev. Aucune expression Python ni chemin ORM n'est lu de la BDD.
 Un code sans provider lève `BaliseNonResolueError`. Le builder ne consulte pas le
@@ -1537,10 +1613,10 @@ ajoutes dans un autre package doivent etre rattaches au meme handler dans
 # Catalogue partage des tags Word
 
 Le back-office `/#documents/tags` gere les noms des controles de contenu Word,
-leurs libelles et leur source AGIDA. Un code identifie une definition partagee.
-Plusieurs tags peuvent pointer vers la meme information AGIDA, egalement
-utilisable par une balise docxtpl. Les tags n'ont pas de source formulaire ou
-manuelle. Leur nom est immuable dans le catalogue : pour le changer, creer le
+leurs libelles et leur source AGIDA ou formulaire. Un code identifie une definition partagee.
+Une information AGIDA ne peut etre utilisee que par un seul tag du catalogue.
+Elle reste egalement utilisable par une balise docxtpl. Le seul resultat formulaire
+actuellement disponible pour les tags est Date ou periode. Leur nom est immuable dans le catalogue : pour le changer, creer le
 nouveau tag et modifier le controle dans Word.
 
 Sur un modele, les controles apparaissent dans « Tags du modele », sous les
@@ -1554,7 +1630,65 @@ Les fiches existantes conservent leurs sources dans leur `template_snapshot` :
 la modification du catalogue concerne les prochaines creations. Aucun fichier
 Word existant n'est reecrit par la gestion du catalogue.
 
-Installer `0037_catalogue_tags.sql` puis les droits 0099 avant ce code. Les
+Installer les scripts jusqu'a `0039_tags_formulaire_dates.sql` puis les droits 0099 avant ce code. Les
 libelles « Controles de contenu Word » et « Balises {{ }} — docxtpl » ne changent
 pas les valeurs techniques `fiche_suivi` et `classique`, ni le cycle metier actuel
 des fiches de suivi. Le back-office reste reserve aux administrateurs en DEV.
+
+### Tag formulaire Localisation du projet
+
+Apres SQL 0041 (apres 0040), choisir Information du formulaire puis Localisation
+du projet. Un seul champ par demarche, parmi Adresse, Commune, Departement,
+Region et Pays ; les cartes sont exclues. La derniere reponse est reprise telle
+quelle (sans formatage). Une reponse vide/effacee ou une demarche sans
+correspondance donne une valeur vide. Utiliser un controle Word Texte.
+Le tag reste a creer manuellement ; les fiches existantes conservent leur snapshot.
+
+### Tag formulaire Secteurs intersectes
+
+Apres SQL 0042 (apres 0041), choisir Secteurs intersectes : plusieurs champs Carte possibles
+par demarche. Les secteurs de chaque carte sont reunis sans doublons. Le dernier DossierChamp.geometrie est utilise, sans revenir a une
+ancienne geometrie si le champ a ete vide. Shapely intersecte ce GeoJSON avec
+instruction/static/instruction/carto/perimetre_secteur.geojson (meme couche que
+les interfaces existantes). Les contacts aux limites comptent. Geometries
+invalides : tentative make_valid, puis valeur vide si echec. Les secteurs sont reunis dans l'ordre de leur premiere rencontre, sans doublons. Absence de GeoJSON, de correspondance,
+d'intersection ou echec du calcul : vide. Les echecs de calcul sont journalises
+dans generation.log. Utiliser un controle Word Texte ; aucun tag n'est cree par SQL.
+
+### Information AGIDA : Format de la decision
+
+`dossier.format_decision` (categorie Dossier) reprend `Demarche.format_decision`
+de la demarche du dossier : Autorisation, Avis simple, Avis conforme, ou vide
+si non renseigne. Disponible pour les balises et les tags, avec une description
+dans leur aide contextuelle. Utiliser le type Texte. Necessite SQL
+`sql/0051_demarches_format_decision.sql` avant de demarrer le code correspondant.
+Aucun tag ou balise n'est cree automatiquement.
+
+### Information AGIDA : Nom raccourci de la demarche
+
+`demarche.nom_raccourci` (categorie Demarche) reprend le champ `Demarche.type`
+de la demarche du dossier. Vide si non renseigne, sans repli sur le titre complet.
+Disponible pour les balises et les tags, type Texte, avec aide contextuelle.
+Aucune migration SQL ni creation automatique de tag/balise.
+
+### Information AGIDA : Date limite d'instruction
+
+`dossier.date_limite_instruction` (Dossier, type Date) = premier passage en
+pre-instruction + Demarche.delais_jours_instruction + somme des pauses pour
+complements. Pause : demande de complements jusqu'au passage/repassage en
+instruction ; une pause ouverte court jusqu'a la date locale du jour.
+Calcul en jours calendaires, sans double comptage des demandes pendant une meme
+pause. Vide sans passage initial ou sans delai ; zero jour reste un delai valide.
+Balises et tags partagent ce calcul. Pour JJ/MM/AA, choisir dans Word un controle
+Date au format dd/MM/yy. Aucune migration SQL ni creation automatique de tag.
+
+### Fiche de suivi supprimee du NAS
+
+La consultation lance un controle asynchrone d'existence du fichier, puis les
+controles periodiques du DOCX actif. Fichier absent : bloc orange, apercu masque,
+recreation volontaire avec confirmation pour les utilisateurs autorises sur le
+dossier. NAS inaccessible/acces refuse : message distinct, aucune recreation.
+La recreation reverifie l'absence sous le verrou de synchronisation et repart du
+modele et des donnees actuels, sans les modifications manuelles perdues. Elle est
+refusee pour les PDF signes, les dossiers archives et les journaux non resolus.
+Aucun fichier existant n'est ecrase ; aucune recreation silencieuse.

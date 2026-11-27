@@ -12,6 +12,7 @@ class GenerationLoggingTests(SimpleTestCase):
         settings_path = Path(__file__).resolve().parents[3] / 'autorisations' / 'settings.py'
         script = '''
 import ast, logging, logging.config, pathlib, sys
+sys.path.insert(0, str(pathlib.Path(sys.argv[1]).resolve().parents[1]))
 tree = ast.parse(pathlib.Path(sys.argv[1]).read_text(encoding='utf-8-sig'))
 config = next(ast.literal_eval(node.value) for node in tree.body
               if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == 'LOGGING' for t in node.targets))

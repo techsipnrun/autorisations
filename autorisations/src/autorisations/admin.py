@@ -607,7 +607,8 @@ class DemandeAdmin(admin.ModelAdmin):
 # admin.site.register(Demarche)
 @admin.register(Demarche)
 class DemarcheAdmin(admin.ModelAdmin):
-    list_display = ('type', 'numero', 'service', 'delais_jours_instruction')
+    list_display = ('type', 'numero', 'service', 'delais_jours_instruction', 'format_decision')
+    list_filter = ('format_decision',)
     search_fields = ['type']
     list_per_page = 20
 

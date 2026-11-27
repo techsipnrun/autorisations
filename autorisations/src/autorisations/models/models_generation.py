@@ -144,7 +144,7 @@ class Balise(models.Model):
         if self.mode != expected:
             raise ValidationError({"source": "Le mode de la balise ne correspond pas à son origine."})
         if self.source == self.Source.AGIDA:
-            from document_generation.services.catalogue_sources import AVAILABLE_PROPERTIES
+            from document_generation.services.sources.catalogue_sources import AVAILABLE_PROPERTIES
             if self.source_propriete not in AVAILABLE_PROPERTIES:
                 raise ValidationError({"source_propriete": "Choisissez une information AGIDA disponible."})
             if Balise.objects.filter(
@@ -225,7 +225,7 @@ class DocumentTemplate(models.Model):
 
     def clean(self):
         super().clean()
-        from document_generation.services.tracking_configuration import validate_sources
+        from document_generation.services.tracking.configuration import validate_sources
         validate_sources(self.sources_suivi)
         if self.usage == self.Usage.FICHE_SUIVI:
             errors = self.erreurs_suivi()
@@ -436,17 +436,43 @@ class FicheSuivi(models.Model):
 class DocumentTag(models.Model):
     code = models.CharField(max_length=200, unique=True)
     libelle = models.CharField(max_length=200)
-    source_propriete = models.CharField(max_length=200, unique=True,
-        error_messages={'unique': 'Cette information AGIDA est deja utilisee par un autre tag.'})
+    source = models.CharField(max_length=20, default='AGIDA', choices=[('AGIDA', 'Information AGIDA'), ('FORMULAIRE', 'Information du formulaire')])
+    traitement = models.CharField(max_length=30, blank=True, default='')
+    source_propriete = models.CharField(max_length=200, unique=True, null=True, blank=True,
+        error_messages={'unique': 'Cette information AGIDA est déjà utilisée par un autre tag.'})
 
     class Meta:
         managed = False
         db_table = '"generation"."document_tag"'
         ordering = ['code']
+        verbose_name = 'Tag Word'
+        verbose_name_plural = 'Tags Word'
 
     def clean(self):
-        from document_generation.services.tracking_configuration import validate_sources
-        validate_sources({self.code: self.source_propriete})
+        from document_generation.services.tracking.configuration import validate_sources
+        if self.source == 'AGIDA':
+            validate_sources({self.code: self.source_propriete})
+            if self.traitement:
+                raise ValidationError('Une source AGIDA ne doit pas avoir de traitement formulaire.')
+        elif self.source == 'FORMULAIRE':
+            if self.source_propriete or self.traitement not in ('date_periode', 'localisation', 'secteurs_intersectes'):
+                raise ValidationError('Choisissez une information du formulaire disponible, sans source AGIDA.')
+            if not re.fullmatch(r'[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*', self.code or ''):
+                raise ValidationError('Nom de tag invalide.')
+        else:
+            raise ValidationError('Origine du tag invalide.')
+
+
+class DocumentTagSourceChamp(models.Model):
+    id_tag = models.ForeignKey(DocumentTag, models.CASCADE, db_column='id_tag', related_name='sources_champs')
+    id_demarche = models.ForeignKey('autorisations.Demarche', models.RESTRICT, db_column='id_demarche')
+    id_champ = models.ForeignKey('autorisations.Champ', models.RESTRICT, db_column='id_champ', related_name='+')
+    role = models.CharField(max_length=5, choices=[('debut', 'Début'), ('fin', 'Fin')])
+
+    class Meta:
+        managed = False
+        db_table = '"generation"."document_tag_source_champ"'
+        constraints = [models.UniqueConstraint(fields=['id_tag', 'id_demarche', 'id_champ', 'role'], name='tag_source_champ_role_unique')]
 
 
 class FicheSuiviSynchronisation(models.Model):
@@ -460,6 +486,8 @@ class FicheSuiviSynchronisation(models.Model):
     class Meta:
         managed = False
         db_table = '"generation"."fiche_suivi_synchronisation"'
+        verbose_name = 'Synchronisation globale des fiches de suivi'
+        verbose_name_plural = 'Synchronisation globale des fiches de suivi'
 
 
 class ManualActPreparation(models.Model):

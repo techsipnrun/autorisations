@@ -30,7 +30,7 @@ def verifier_acces(request):
 
 
 def serialiser(template):
-    from document_generation.services.tracking_queue import enabled
+    from document_generation.services.tracking.queue import enabled
     configuration_errors = template.erreurs_configuration()
     return {
         "id": template.pk, "nom": template.nom,
@@ -132,7 +132,7 @@ def catalogue_balises():
 @require_GET
 def telecharger(request, template_id):
     verifier_acces(request)
-    from document_generation.services.template_path import read_template_bytes, TemplatePathError
+    from document_generation.services.templates.template_path import read_template_bytes, TemplatePathError
     template = get_object_or_404(DocumentTemplate, pk=template_id)
     try:
         content = read_template_bytes(template)
@@ -161,7 +161,7 @@ def catalogue(request):
 @require_POST
 def verifier_tous(request):
     verifier_acces(request)
-    from document_generation.services.verification import TemplateVerificationService
+    from document_generation.services.templates.verification import TemplateVerificationService
     try:
         # Inclut aussi les modèles inactifs. Chaque modèle a sa transaction :
         # un rapport invalide ne bloque pas les modèles suivants.
@@ -182,7 +182,7 @@ def verifier_tous(request):
 @require_POST
 def verifier(request, template_id):
     verifier_acces(request)
-    from document_generation.services.verification import TemplateVerificationService
+    from document_generation.services.templates.verification import TemplateVerificationService
     try:
         get_object_or_404(DocumentTemplate, pk=template_id)
         TemplateVerificationService().verify(template_id)
@@ -204,8 +204,8 @@ def options_edition(request):
         prefix = "//" if nas_root.startswith("//") else "/" if nas_root.startswith("/") else ""
         nas_root = prefix + "/".join(part for part in nas_root.split("/") if part) + "/"
     today = timezone.localdate()
-    from document_generation.services.catalogue_sources import AGIDA_PROPERTIES
-    from document_generation.services.tracking_configuration import DEFAULT_SOURCES
+    from document_generation.services.sources.catalogue_sources import AGIDA_PROPERTIES
+    from document_generation.services.tracking.configuration import DEFAULT_SOURCES
     try:
         definitions = catalogue_balises()
     except (ProgrammingError, OperationalError):
@@ -241,7 +241,7 @@ def enregistrer(request, template_id=None):
                 template.date_verification = None
                 template.save()
                 form.save_m2m()
-            from document_generation.services.verification import TemplateVerificationService
+            from document_generation.services.templates.verification import TemplateVerificationService
             TemplateVerificationService().verify(template.pk)
         template = DocumentTemplate.objects.select_related("id_nature").prefetch_related("demarches", "balises_detectees").get(pk=template.pk)
         return JsonResponse({"template": serialiser(template)}, status=201 if creation else 200)

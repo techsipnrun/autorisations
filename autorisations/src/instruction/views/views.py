@@ -1451,7 +1451,7 @@ def ajouter_annexe_dossier(request, dossier_id):
 
 @login_required
 def afficher_annexe(request, chemin, titre=None):
-    from document_generation.services.tracking_queue import enabled
+    from document_generation.services.tracking.queue import enabled
     if not enabled() and titre:
         from autorisations.models.models_documents import Document
         if Document.objects.filter(titre=titre, id_nature__nature__in=['Fiche de suivi', 'Fiche de suivi signée']).filter(
@@ -1788,6 +1788,7 @@ LOG_FILES = {
     "LDAP_LOGS": "logs/active_directory.log",
     "APP": "logs/app.log",
     "GENERATION": "logs/generation.log",
+    "BACKOFFICE": "logs/backoffice.log",
     "API_DS": "logs/apiDS.log",
     "API_PG": "logs/apiPG.log",
     "API_DM": "logs/apiDM.log",

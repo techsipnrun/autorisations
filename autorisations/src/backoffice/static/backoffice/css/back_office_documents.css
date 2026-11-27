@@ -218,3 +218,20 @@
 [data-panel="tags"] .bo-documents-edition input,
 [data-panel="tags"] .bo-documents-edition select:valid { color:#111; }
 [data-tag-back] { width:fit-content; justify-self:start; }
+[data-tag-form] option:disabled { color:#888; background:#eee; }
+/* Tag editors reuse the balise form and field-picker styles. */
+.bo-tag-date-row { display:grid; gap:1rem; min-width:0; }
+.bo-tag-mapping-field { display:grid; gap:.4rem; min-width:0; color:#52665a; font-size:.85rem; }
+.bo-tag-multiselect { display:block; width:24rem; max-width:100%; min-width:0; }
+.bo-tag-multiselect .bo-balise-field-options { font-size:.85rem; }
+.bo-tag-option-group { display:block; padding:.6rem .6rem .3rem; font-size:.8rem; color:#63756a; }
+.bo-tag-date-row .bo-tag-option { display:flex; align-items:center; gap:.55rem; padding:.5rem .6rem; font-weight:normal; color:#111; cursor:pointer; border-radius:4px; }
+.bo-tag-date-row .bo-tag-option input { width:1rem; height:1rem; flex:none; margin:0; padding:0; accent-color:#006131; }
+.bo-tag-option:hover { background:#edf5ef; }
+.bo-tag-date-row .bo-tag-option.is-disabled { color:#888; background:#eee; cursor:default; }
+.bo-tag-date-row .bo-tag-option.is-disabled input { cursor:default; }
+.bo-tag-mapping-field > select { width:fit-content; max-width:100%; justify-self:start; font-size:inherit; }
+.bo-balise-form > label:has(.bo-balise-property-row) { width:100%; }
+
+[data-tags-toolbar] select { color:#63756a; }
+[data-tags-toolbar] select:has(option:checked:not([value=""])),[data-tags-toolbar] select option { color:#111; }

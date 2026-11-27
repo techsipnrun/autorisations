@@ -40,6 +40,21 @@ def manual_edit(data, old, new):
 
 
 class TrackingSdtTests(SimpleTestCase):
+    def test_empty_incoming_preserves_placeholder_and_future_injection(self):
+        for extra,text in [('', 'Choisir un avis'),('<w:date><w:dateFormat w:val="dd/MM/yyyy"/></w:date>', 'JJ/MM/AAAA')]:
+            source=package(control(1,'test',text,extra=extra))
+            plan=plan_update(source,{'test':None})
+            self.assertIn(text, ''.join(texts(plan.data)))
+            archive,trees=read_package(plan.data)
+            self.assertIsNotNone(trees['word/document.xml'].find('.//w:showingPlcHdr',NS))
+            archive.close()
+            self.assertEqual(plan_update(plan.data,{'test':None},plan.fields).data,plan.data)
+            value='2026-12-01' if extra else 'Favorable'
+            filled=plan_update(plan.data,{'test':value},plan.fields)
+            self.assertFalse(filled.fields['word/document.xml#1']['manual'])
+            cleared=plan_update(filled.data,{'test':None},filled.fields)
+            self.assertIn(text,''.join(texts(cleared.data)))
+
     def test_injected_text_is_black_without_theme_and_keeps_bold(self):
         source = control(1, 'test').replace('<w:b/>',
             '<w:b/><w:color w:val="808080" w:themeColor="text1" w:themeTint="99"/>')

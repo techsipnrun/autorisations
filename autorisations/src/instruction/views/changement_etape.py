@@ -8,7 +8,7 @@ from django.contrib.auth.decorators import login_required
 from django.urls import reverse
 from django.db import transaction
 from django.db.models import Q
-from document_generation.services.tracking_queue import enabled as fiche_suivi_active
+from document_generation.services.tracking.queue import enabled as fiche_suivi_active
 from document_generation.services import tracking_cycle
 import smbclient
 from autorisations.models.models_instruction import AvisManifSportive, Dossier, DossierManifSportive, DossierManifestationLiaison, EtapeDossier, EtatDossier, DossierAction, Action
@@ -58,17 +58,17 @@ def _verifier_fichiers_generes_actes(request, dossier):
     if django_settings.ENVIRONMENT != 'dev':
         return None
     from django.db import DatabaseError
-    from document_generation.services.act_file_guard import act_file_status, blocked_message
-    from document_generation.services.act_integration import find_generated_act, replacement_candidate
+    from document_generation.services.files.act_file_guard import act_file_status, blocked_message
+    from document_generation.services.files.act_integration import find_generated_act, replacement_candidate
     try:
         status = act_file_status(dossier)
         if not status['blocked'] and request is not None:
             report_filename = (request.POST.get('piece_jointe_rapport_ca_work') or '').strip()
             if report_filename:
-                from document_generation.services.report_file_guard import validate_generated_report
+                from document_generation.services.files.report_file_guard import validate_generated_report
                 validate_generated_report(dossier, report_filename)
             request._generated_act = find_generated_act(dossier, request.POST.get('piece_jointe_work', ''), request.POST.get('nature_document'))
-            from document_generation.services.manual_act import validate_transition
+            from document_generation.services.files.manual_act import validate_transition
             request._manual_preparation = validate_transition(request, dossier)
             if request._manual_preparation is None and request._generated_act is None:
                 raise ValidationError('Préparez d’abord un numéro dans « Préparer un projet d’acte », ou sélectionnez un fichier généré avec un numéro attribué, avant de déclarer le projet d’acte.')
@@ -90,12 +90,12 @@ def _integrer_fichier_acte_genere(dossier, filename, nature, statut, file_format
     from django.conf import settings as django_settings
     if django_settings.ENVIRONMENT != 'dev':
         return None
-    from document_generation.services.act_integration import integrate_generated_act
+    from document_generation.services.files.act_integration import integrate_generated_act
     generated = integrate_generated_act(dossier, filename, nature, statut, file_format,
         replace_document_id=request.POST.get('generated_act_replace_id') if request else None,
         user=request.user if request else None)
     if request is not None:
-        from document_generation.services.manual_act import integrate_preparation
+        from document_generation.services.files.manual_act import integrate_preparation
         return integrate_preparation(request, dossier, filename, nature, statut, file_format, generated=generated)
     return generated
 
@@ -2639,7 +2639,7 @@ def acte_pret_a_etre_envoye(request):
     if fiche_suivi_active():
         try:
             suivi_pdf = tracking_cycle.validate_signed_upload(request.FILES.get('fiche_suivi_signee'))
-            from document_generation.services.tracking_queue import request_sync
+            from document_generation.services.tracking.queue import request_sync
             from autorisations.models.models_generation import FicheSuivi
             request_sync(dossier.pk)
             suivi = FicheSuivi.objects.filter(id_dossier=dossier).first()
@@ -2747,7 +2747,7 @@ def acte_pret_a_etre_envoye(request):
                 raise ValueError("L’étape du dossier a changé. Rechargez la page.")
             if not Document.objects.filter(pk=projet_acte.pk, id_statut__statut="À signer").exists():
                 raise ValueError("Ce projet n’est plus à signer. Rechargez la page.")
-            from document_generation.services.signed_act import save_signed_documents
+            from document_generation.services.files.signed_act import save_signed_documents
             report_values = None
             if fichier_rapportCA:
                 report_values = {

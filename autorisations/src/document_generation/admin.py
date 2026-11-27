@@ -3,8 +3,56 @@ from django.core.exceptions import ValidationError
 
 from autorisations.models.models_generation import (
     Balise, BaliseSourceChamp, DocumentTemplate, DocumentTemplateDemarche, TemplateBalise, DocumentGeneration, DocumentNumberReservation, FicheSuivi,
+    DocumentTag, DocumentTagSourceChamp, FicheSuiviSynchronisation, ManualActPreparation,
 )
 from .forms import BaliseConfigurationForm
+
+
+class ConsultationAdmin(admin.ModelAdmin):
+    """Inspection des donnees techniques sans contourner les services metier."""
+    actions = None
+
+    def get_readonly_fields(self, request, obj=None):
+        return tuple(field.name for field in self.model._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(DocumentTag)
+class DocumentTagAdmin(ConsultationAdmin):
+    list_display = ('code', 'libelle', 'source', 'source_propriete', 'traitement')
+    list_filter = ('source',)
+    search_fields = ('code', 'libelle', 'source_propriete')
+    ordering = ('code',)
+
+
+@admin.register(DocumentTagSourceChamp)
+class DocumentTagSourceChampAdmin(ConsultationAdmin):
+    list_display = ('id_tag', 'id_demarche', 'id_champ', 'role')
+    list_select_related = ('id_tag', 'id_demarche', 'id_champ')
+    search_fields = ('id_tag__code', 'id_demarche__type', 'id_champ__nom')
+
+
+@admin.register(FicheSuiviSynchronisation)
+class FicheSuiviSynchronisationAdmin(ConsultationAdmin):
+    list_display = ('id', 'derniere_execution', 'reserve_jusqua', 'derniere_erreur')
+
+
+@admin.register(ManualActPreparation)
+class ManualActPreparationAdmin(ConsultationAdmin):
+    list_display = ('numero', 'id_dossier', 'id_nature', 'etat', 'origine', 'user', 'date', 'date_fin')
+    list_filter = ('etat', 'origine', 'id_nature')
+    search_fields = ('numero', 'id_dossier__numero', 'user__username')
+    list_select_related = ('id_dossier', 'id_nature', 'user', 'id_document')
+    ordering = ('-date',)
+    date_hierarchy = 'date'
 
 
 class BaliseSourceChampInline(admin.TabularInline):
@@ -43,7 +91,7 @@ class DocumentTemplateAdmin(admin.ModelAdmin):
 
     @admin.action(description="Vérifier le modèle et synchroniser ses balises")
     def verifier_modele(self, request, queryset):
-        from .services.verification import TemplateVerificationService
+        from document_generation.services.templates.verification import TemplateVerificationService
 
         for template in queryset:
             try:

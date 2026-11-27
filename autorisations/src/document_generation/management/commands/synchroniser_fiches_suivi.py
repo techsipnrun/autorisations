@@ -4,8 +4,8 @@ from django.db import transaction
 from django.utils import timezone
 
 from autorisations.models.models_generation import FicheSuivi
-from document_generation.services.tracking_queue import enabled, request_sync
-from document_generation.services.tracking_worker import run_batch
+from document_generation.services.tracking.queue import enabled, request_sync
+from document_generation.services.tracking.worker import run_batch
 
 
 class Command(BaseCommand):
@@ -31,7 +31,7 @@ class Command(BaseCommand):
             raise CommandError('Le rattrapage ne se combine pas avec une demande ou une reprise ciblée.')
         try:
             if options['rattrapage']:
-                from document_generation.services.tracking_reconciliation import reconcile
+                from document_generation.services.tracking.reconciliation import reconcile
                 result = reconcile(execute=options['execute'], numero=options['dossier'])
             else:
                 rows = FicheSuivi.objects.all()

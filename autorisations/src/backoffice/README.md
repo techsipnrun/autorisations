@@ -1,33 +1,26 @@
-# Back Office
+# Journaux du back-office
 
-Cette application porte les écrans de configuration et d'administration de
-l'application. Les modèles métier restent dans `autorisations.models`.
+`logs/backoffice.log` contient uniquement les avertissements et erreurs
+(WARNING, ERROR, CRITICAL). Il est disponible dans
+`/gestion_logs/?type=BACKOFFICE`. Aucun succes ni chargement normal n'est trace.
 
-- `views/accueil.py` : page principale et chargement des démarches.
-- `views/demarches.py` : date d'activité et personnalisation des tableaux.
-- `views/nom_dossier.py` : configuration, test et recalcul du nommage.
-- `views/avis.py` : formulaires d'avis et catalogue des thématiques.
-- `views/cartographie.py` : catalogue, import et configuration des cartes.
-- `views/types_actes.py` et `forms/types_actes.py` : types d'actes.
-- `views/services.py` et `services/externes.py` : suivi des services externes.
-- `services/import_couches.py` : conversion des couches importées.
+Le middleware `BackOfficeLoggingMiddleware` associe a chaque requete sa rubrique
+du menu, son chemin et l'utilisateur disponible (nom de connexion et identifiant).
+Les filtres utilisent un ContextVar pour isoler les requetes concurrentes.
+Les POST et les parametres de requete ne sont pas journalises. Les reponses
+en erreur sont tracees avec leur statut et leur message JSON `erreur`/`error`
+s'il existe ; les exceptions non gerees conservent leur traceback.
+Une erreur deja tracee ne produit pas une deuxieme ligne generique de meme
+niveau pour la reponse HTTP.
 
-`urls.py` conserve les chemins `/back-office/...` et les noms
-`back_office_*` sans namespace. Il est inclus depuis les URLs du projet.
-Les vues conservent leurs contrôles d'authentification et de superutilisateur.
+Dans les nouveaux modules, utiliser `logging.getLogger(__name__)`. Les modules
+du package `backoffice` heritent du routage. Pendant une requete du back-office,
+les erreurs des loggers applicatifs deja configures sont egalement recopiees
+dans ce journal avec le meme contexte. Leurs journaux habituels sont conserves.
+Pour un nouvel onglet avec une nouvelle famille d'URLs, ajouter son libelle dans
+`backoffice.logging.rubrique`. Un fragment `#...` n'est pas transmis au serveur :
+la rubrique est identifiee depuis la route de l'API appelee.
 
-Les templates sont dans `templates/backoffice/` et les ressources propres
-au Back Office dans `static/backoffice/`. Les ressources communes aux
-formulaires d'avis et aux cartes restent dans `instruction`.
-
-Les moteurs de configuration utilisés par les dossiers, les modèles, la
-synchronisation et la diffusion des GeoJSON restent dans leurs applications
-métier. `instruction` n'importe pas `backoffice`.
-
-Tests isolés, depuis `autorisations/src` :
-
-```powershell
-python -m tests tests.unit.back_office tests.interface.back_office
-```
-
-Cette application ne possède aucun modèle ni migration de base de données.
+Le fichier est cree au demarrage de Django. Redemarrer Django apres deploiement
+de cette configuration. Aucun script SQL n'est necessaire. Les erreurs uniquement
+JavaScript dans le navigateur ne sont pas remontees par ce mecanisme serveur.

@@ -17,8 +17,25 @@ document.addEventListener("DOMContentLoaded", () => {
             .catch(error=>{wordLibraries=null;throw error;});
         return wordLibraries;
     }
+    async function wordPreviewContent(blob) {
+        // docx-preview does not render table cells wrapped in content controls.
+        // Unwrap controls in the in-memory preview copy only, preserving all content.
+        const zip=await window.JSZip.loadAsync(blob);
+        const ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+        let changed=false;
+        for(const part of Object.values(zip.files).filter(file=>/^word\/(document|header\d+|footer\d+)\.xml$/.test(file.name))) {
+            const xml=new DOMParser().parseFromString(await part.async('string'),'application/xml');
+            const controls=[...xml.getElementsByTagNameNS(ns,'sdt')];
+            for(const control of controls.reverse()) {
+                const content=[...control.children].find(child=>child.namespaceURI===ns && child.localName==='sdtContent');
+                if(content) {control.replaceWith(...content.childNodes);changed=true;}
+            }
+            if(controls.length) zip.file(part.name,new XMLSerializer().serializeToString(xml));
+        }
+        return changed ? zip.generateAsync({type:'blob'}) : blob;
+    }
     async function renderWord(url,popover) {
-        const [response]=await Promise.all([fetch(url,{credentials:'same-origin',signal:AbortSignal.timeout(20000)}),loadWordLibraries()]);
+        const [response]=await Promise.all([fetch(url,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(20000)}),loadWordLibraries()]);
         if(!response.ok) throw new Error(`HTTP ${response.status}`);
         const blob=await response.blob();
         const frame=document.createElement('iframe');frame.className='document-apercu-contenu';frame.title='Aperçu Word';
@@ -28,7 +45,33 @@ document.addEventListener("DOMContentLoaded", () => {
         popover.replaceChildren(frame);
         await ready;
         const host=frame.contentDocument.getElementById('word');
-        await window.docx.renderAsync(blob,host,null,{useBase64URL:true,renderAltChunks:false,ignoreLastRenderedPageBreak:false});
+        await window.docx.renderAsync(await wordPreviewContent(blob),host,null,{useBase64URL:true,renderAltChunks:false,ignoreLastRenderedPageBreak:false});
+        // Preserve the deadline label as one typographic unit, including split Word runs.
+        for(const paragraph of host.querySelectorAll('p')) {
+            const label=/Date\s+limite\s+d[’']instruction\s*:?/i.exec(paragraph.textContent);
+            if(!label) continue;
+            const nodes=frame.contentDocument.createTreeWalker(paragraph,NodeFilter.SHOW_TEXT);
+            let offset=0;
+            while(nodes.nextNode()) {
+                const text=nodes.currentNode, start=offset;offset+=text.textContent.length;
+                text.textContent=[...text.textContent].map((char,index)=>
+                    start+index>=label.index && start+index<label.index+label[0].length && /\s/.test(char) ? '\u00a0' : char).join('');
+            }
+        }
+        // Keep a UNC path together when it fits; wrap long paths as their own block.
+        const walker=frame.contentDocument.createTreeWalker(host,NodeFilter.SHOW_TEXT);
+        const paths=[];while(walker.nextNode()) if(/\\\\[^\s]+/.test(walker.currentNode.textContent)) paths.push(walker.currentNode);
+        for(const text of paths) {
+            const fragment=frame.contentDocument.createDocumentFragment();
+            const pattern=/\\\\[^\s]+/g;let offset=0;
+            for(const match of text.textContent.matchAll(pattern)) {
+                fragment.append(text.textContent.slice(offset,match.index));
+                const path=frame.contentDocument.createElement('span');path.textContent=match[0];
+                path.style.cssText='display:inline-block;max-width:100%;overflow-wrap:anywhere;word-break:normal;vertical-align:top';
+                fragment.append(path);offset=match.index+match[0].length;
+            }
+            fragment.append(text.textContent.slice(offset));text.replaceWith(fragment);
+        }
         await frame.contentDocument.fonts.ready;
         const firstPage = host.querySelector('section.docx');
         if (firstPage?.offsetHeight) popover.dataset.pageRatio = String(firstPage.offsetWidth / firstPage.offsetHeight);
@@ -176,6 +219,10 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         };
 
+        container.closest('.fiche-suivi-info')?.addEventListener('tracking-document-updated',()=>{
+            previewLoaded=false;
+            if(container.classList.contains('is-preview-open')) loadPreview();
+        });
         const openPreview = () => {
             if (!container || !popover) return;
             cancelScheduledClose();
@@ -187,6 +234,7 @@ document.addEventListener("DOMContentLoaded", () => {
             activeContainer = container;
             container.classList.add("is-preview-open");
             trigger.setAttribute("aria-expanded", "true");
+            if(container.closest('.fiche-suivi-info')) previewLoaded=false;
             loadPreview();
             requestAnimationFrame(() => {
                 requestAnimationFrame(() => positionPreview(trigger, popover, bridge));

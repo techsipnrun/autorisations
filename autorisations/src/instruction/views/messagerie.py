@@ -1,3 +1,5 @@
+from document_generation.services.tracking.display import tracking_context
+from document_generation.services.tracking.visit import refresh_on_visit
 from django.shortcuts import render, get_object_or_404, redirect
 from django.http import Http404, HttpResponse, HttpResponseBadRequest, HttpResponseForbidden
 from django.contrib import messages
@@ -172,7 +174,9 @@ def preinstruction_dossier_messagerie(request, numero):
             logger.warning(f"[DOSSIER {dossier.numero}] Affichage Pré-Instruction Messagerie : Bénéficaire non renseigné")
 
 
+    refresh_on_visit(dossier.numero)
     return render(request, 'instruction/preinstruction_dossier_messagerie.html', {
+        **tracking_context(dossier, request.user),
         "dossier": dossier,
         "chemin_complet": get_chemin_complet_dossier(dossier),
         "messages_doss": messages_fmt,

@@ -12,8 +12,8 @@ from django.views.decorators.http import require_GET, require_POST
 from autorisations.models.models_generation import Balise, BaliseSourceChamp, DocumentTemplate, TemplateBalise
 from autorisations.models.models_instruction import Champ, Demarche
 from document_generation.forms import BaliseConfigurationForm
-from document_generation.services.catalogue_sources import PROPERTY_LABELS, PROPERTY_DESCRIPTIONS, AVAILABLE_PROPERTIES, source_errors
-from document_generation.services.catalogue_sources import PROPERTY_CATEGORIES, formulaire_type_error
+from document_generation.services.sources.catalogue_sources import PROPERTY_LABELS, PROPERTY_DESCRIPTIONS, AVAILABLE_PROPERTIES, source_errors
+from document_generation.services.sources.catalogue_sources import PROPERTY_CATEGORIES, formulaire_type_error
 from .documents import verifier_acces
 
 logger = logging.getLogger(__name__)
@@ -154,7 +154,7 @@ def enregistrer(request, balise_id=None):
                 template_ids.append(balise.id_template_id)
             DocumentTemplate.objects.filter(pk__in=template_ids).update(rapport_validation=None, date_verification=None)
         # Le catalogue est enregistré avant les lectures NAS, qui peuvent échouer.
-        from document_generation.services.verification import TemplateVerificationService
+        from document_generation.services.templates.verification import TemplateVerificationService
         warnings = []
         for template_id in template_ids:
             try:

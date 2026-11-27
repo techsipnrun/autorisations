@@ -29,6 +29,10 @@ class TagsTests(SimpleTestCase):
         tag.source_propriete = 'form.test'
         with self.assertRaises(ValidationError):
             tag.clean()
+        tag.source_propriete = 'dossier.numero'
+        tag.code = 'avec espace'
+        with self.assertRaises(ValidationError):
+            tag.clean()
 
     def test_unused_tag_deletes_without_reanalysis(self):
         tag=SimpleNamespace(code='test.louis',delete=lambda:None)
@@ -40,10 +44,6 @@ class TagsTests(SimpleTestCase):
             response=tags.supprimer(self.request('post'),13)
         self.assertEqual(response.status_code,200)
         verify.assert_not_called()
-        tag.source_propriete = 'dossier.numero'
-        tag.code = 'avec espace'
-        with self.assertRaises(ValidationError):
-            tag.clean()
 
     def test_usage_includes_unknown_detected_tags_and_cached_mappings(self):
         a = SimpleNamespace(sources_suivi={'test': 'dossier.numero'}, rapport_validation=None)
@@ -75,7 +75,7 @@ class TagsTests(SimpleTestCase):
         report=TrackingReport(balises=[{'code':'new','statut':'CONNUE'}], analyse_complete=True)
         with patch('document_generation.services.verification.transaction.atomic', return_value=nullcontext()), \
              patch.object(DocumentTemplate.objects,'select_for_update') as manager, \
-             patch.object(DocumentTag.objects,'values_list',return_value=[('new','dossier.numero')]), \
+             patch('document_generation.services.tracking.tag_sources.catalogue_sources',return_value={'new':'dossier.numero'}), \
              patch('document_generation.services.tracking_analysis.analyze_tracking',return_value=report) as analyze, \
              patch('document_generation.services.verification.TemplateBalise.objects') as links, \
              patch('document_generation.services.verification.Balise.objects') as balises, \

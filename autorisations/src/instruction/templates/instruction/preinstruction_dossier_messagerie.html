@@ -14,6 +14,7 @@
     <link rel="icon" type="image/x-icon" href="{% static 'instruction/img/favicon.ico' %}">
 
     <!-- CSS -->
+    <link rel="stylesheet" href="{% static 'instruction/css/tracking.css' %}?v=3">
     <link rel="stylesheet" href="{% static 'instruction/css/preinstruction_dossier_messagerie.css' %}">
     <link rel="stylesheet" href="{% static 'instruction/css/messagerie.css' %}?v=4">
     <link rel="stylesheet" href="{% static 'instruction/css/copie_dossier_titre.css' %}">
@@ -21,10 +22,13 @@
     <!-- Copier chemin d'accès du dossier -->
     <script src="{% static 'instruction/js/copie_chemin.js' %}"></script>
     <script src="{% static 'instruction/js/apercu_signature_message.js' %}" defer></script>
-    <script src="{% static 'instruction/js/document_hover_preview.js' %}?v=7" data-jszip-url="{% static 'document_generation/vendor/jszip-3.10.2.min.js' %}" data-docx-url="{% static 'document_generation/vendor/docx-preview-0.4.1.min.js' %}" defer></script>
+    <script src="{% static 'instruction/js/document_hover_preview.js' %}?v=10" data-jszip-url="{% static 'document_generation/vendor/jszip-3.10.2.min.js' %}" data-docx-url="{% static 'document_generation/vendor/docx-preview-0.4.1.min.js' %}" defer></script>
 
+<script src="{% static 'instruction/js/dossier_commun.js' %}?v=17" defer></script>
+<link rel="stylesheet" href="{% static 'instruction/css/etape_loading.css' %}?v=1">
 </head>
 <body>
+    <div id="envoi-acte-attente" class="etape-loading" role="status" aria-live="assertive" hidden><div class="etape-loading-contenu"><span class="etape-loading-spinner" aria-hidden="true"></span><strong id="attente-action-titre">Recréation de la fiche de suivi en cours…</strong><span id="attente-action-detail">Veuillez patienter.</span></div></div>
     {% include 'navbar.html' %}
     {% breadcrumb breadcrumb_items %}
     
@@ -194,6 +198,8 @@
                     </a>
                 </div>
             </div>
+                {% include 'instruction/refacto/tracking_block.html' %}
+
 
             <div class="infos-dossier">
                 {% if beneficiaire %}

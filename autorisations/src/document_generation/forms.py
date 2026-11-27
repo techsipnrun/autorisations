@@ -3,8 +3,8 @@
 from django import forms
 
 from autorisations.models.models_generation import Balise, DocumentTemplate
-from .services.context_utils import set_nested_value
-from .services.validation import valeur_vide
+from document_generation.services.generation.context_utils import set_nested_value
+from document_generation.services.generation.validation import valeur_vide
 from .repeated_fields import RepeatedTextField, RepeatedTextWidget
 
 
@@ -47,7 +47,7 @@ class BaliseConfigurationForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        from .services.catalogue_sources import grouped_property_choices
+        from document_generation.services.sources.catalogue_sources import grouped_property_choices
         self.fields['source'].required = True
         self.fields['source_propriete'] = forms.ChoiceField(required=False, choices=[('', 'Choisir une information')]
             + grouped_property_choices())
@@ -128,7 +128,7 @@ class DynamicDocumentForm(forms.Form):
 
     def clean(self):
         cleaned = super().clean()
-        from .services.conditions import active
+        from document_generation.services.templates.conditions import active
         values = dict(self.condition_context)
         values.update({b.code: cleaned.get(name) for name, b in self.balise_map.items()})
         for name, balise in self.balise_map.items():

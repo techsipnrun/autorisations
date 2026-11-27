@@ -5,7 +5,7 @@ from django.db import DatabaseError
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET, require_POST
 from .views import _work_context
-from .services.numbers import number_choices, choose_number
+from document_generation.services.files.numbers import number_choices, choose_number
 
 logger = logging.getLogger(__name__)
 

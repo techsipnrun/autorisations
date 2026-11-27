@@ -1,3 +1,5 @@
+from document_generation.services.tracking.display import tracking_context
+from document_generation.services.tracking.visit import refresh_on_visit
 from datetime import timedelta
 import time
 
@@ -674,7 +676,9 @@ def preinstruction_dossier(request, numero):
     )
 
 
+    refresh_on_visit(dossier.numero)
     return render(request, 'instruction/preinstruction_dossier.html', {
+        **tracking_context(dossier, request.user),
         **contexte_dossiers_lies(request, dossier),
         # Dossier
         "dossier": dossier,

@@ -9,9 +9,9 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 from document_generation.services import tracking_prototype as prototype
-from document_generation.services.output import DocumentOutputError
-from document_generation.services.template_path import TemplatePathError
-from document_generation.services.tracking_sdt import TrackingSdtError
+from document_generation.services.files.output import DocumentOutputError
+from document_generation.services.templates.template_path import TemplatePathError
+from document_generation.services.tracking.sdt import TrackingSdtError
 
 
 class Command(BaseCommand):

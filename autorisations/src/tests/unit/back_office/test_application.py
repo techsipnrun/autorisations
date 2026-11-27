@@ -17,6 +17,7 @@ from backoffice.views import accueil, services
 
 # Adresses et noms publics existant avant l'extraction de l'application.
 ROUTES = (
+    ('back_office_tag_champs', '/back-office/documents/tags/champs/4/', {'demarche_id':4}, 'get'),
     ('back_office_tags', '/back-office/documents/tags/', {}, 'get'),
     ('back_office_tag_creer', '/back-office/documents/tags/creer/', {}, 'post'),
     ('back_office_tag_enregistrer', '/back-office/documents/tags/4/enregistrer/', {'tag_id': 4}, 'post'),

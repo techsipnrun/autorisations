@@ -1,5 +1,5 @@
-from .services.tracking_visit import refresh_on_visit
-from .services.tracking_global import refresh_global_on_visit
+from document_generation.services.tracking.visit import refresh_on_visit
+from document_generation.services.tracking.global_sync import refresh_global_on_visit
 
 
 class TrackingVisitMiddleware:
@@ -9,7 +9,7 @@ class TrackingVisitMiddleware:
     def __call__(self, request):
         response = self.get_response(request)
         match = getattr(request, 'resolver_match', None)
-        numero = match.kwargs.get('num_dossier') if match else None
+        numero = (match.kwargs.get('num_dossier') or match.kwargs.get('numero')) if match else None
         if (request.method == 'GET' and response.status_code == 200
                 and getattr(getattr(request, 'user', None), 'is_authenticated', False)
                 and response.get('Content-Type', '').startswith('text/html')

@@ -9,6 +9,7 @@ from backoffice.views import tags
 
 urlpatterns = [
     path('back-office/documents/tags/', tags.catalogue, name='back_office_tags'),
+    path('back-office/documents/tags/champs/<int:demarche_id>/', tags.champs_dates, name='back_office_tag_champs'),
     path('back-office/documents/tags/creer/', tags.enregistrer, name='back_office_tag_creer'),
     path('back-office/documents/tags/<int:tag_id>/enregistrer/', tags.enregistrer, name='back_office_tag_enregistrer'),
     path('back-office/documents/tags/<int:tag_id>/supprimer/', tags.supprimer, name='back_office_tag_supprimer'),

@@ -9,6 +9,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const recherche = panel.querySelector('[data-documents-recherche]');
     const filtre = panel.querySelector('[data-documents-filtre]');
     const filtreDemarche = panel.querySelector('[data-documents-demarche]');
+    const filtreType = panel.querySelector('[data-documents-type]');
     const filtreStatut = panel.querySelector('[data-documents-statut]');
     const edition = panel.querySelector('[data-document-edition]');
     const editButton = panel.querySelector('[data-document-edit]');
@@ -182,7 +183,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function dessinerListe() {
         liste.replaceChildren();
         const terme = recherche.value.trim().toLocaleLowerCase('fr');
-        const visibles = templates.filter(t => (!filtre.value || t.actif === (filtre.value === 'actif'))
+        const visibles = templates.filter(t => (!filtreType.value || (t.usage || 'classique')===filtreType.value) && (!filtre.value || t.actif === (filtre.value === 'actif'))
             && (!filtreDemarche.value || !t.demarche_ids.length || t.demarche_ids.some(id => String(id) === filtreDemarche.value))
             && (!filtreStatut.value || (filtreStatut.value==='valide' ? t.rapport?.valide===true : t.rapport?.valide===false))
             && `${t.nom} ${t.nature}`.toLocaleLowerCase('fr').includes(terme));
@@ -263,7 +264,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const classement = element('td', '');
             if(data.moteur==='sdt') {
                 const errors=balise.erreurs || [];
-                classement.append(badge(balise.source_propriete ? 'CONNUE AGIDA' : 'À configurer', errors.length ? 'is-error' : 'is-success'));
+                classement.append(badge(balise.source_propriete ? (balise.origine==='FORMULAIRE' ? 'CONNUE FORMULAIRE' : 'CONNUE AGIDA') : 'À configurer', errors.length ? 'is-error' : 'is-success'));
                 classement.append(element('small',balise.source_libelle || 'Information AGIDA non sélectionnée'));
                 classement.append(element('small',`${balise.occurrences?.length || 0} occurrence(s)`));
                 const configure=element('a','→ Configurer ce tag');
@@ -452,6 +453,7 @@ document.addEventListener('DOMContentLoaded', () => {
     filtre.addEventListener('change', dessinerListe);
     filtreDemarche.addEventListener('change', dessinerListe);
     filtreStatut.addEventListener('change', dessinerListe);
+    filtreType.addEventListener('change', dessinerListe);
     panel.querySelector('[data-document-new]').addEventListener('click',()=>{location.hash='documents/templates/nouveau';});
     async function ouvrirEdition() {
         if (!edition.hidden) { fermerEdition(); return; }

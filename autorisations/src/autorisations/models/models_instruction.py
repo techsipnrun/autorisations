@@ -107,6 +107,11 @@ class Groupe(models.Model):
 
 
 class Demarche(models.Model):
+    class FormatDecision(models.TextChoices):
+        AUTORISATION = "Autorisation", "Autorisation"
+        AVIS_SIMPLE = "Avis simple", "Avis simple"
+        AVIS_CONFORME = "Avis conforme", "Avis conforme"
+
     SERVICE_CHOICES = [
         ("SAADD", "SAADD"),
         ("SPPN", "SPPN"),
@@ -121,6 +126,9 @@ class Demarche(models.Model):
     date_derniere_modif = models.DateTimeField()
     description = models.CharField(blank=True, null=True)
     delais_jours_instruction = models.IntegerField(blank=True, null=True)
+    format_decision = models.CharField(
+        "Format de décision", max_length=20, choices=FormatDecision.choices, blank=True, null=True,
+    )
     type = models.CharField(blank=True, null=True)
     service = models.CharField(max_length=10, choices=SERVICE_CHOICES, default="SAADD")
     

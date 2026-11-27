@@ -4,6 +4,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!fiche) return;
     let stopped = false;
     let timer;
+    let availability='available';
+    let version;
     const schedule = () => {
         if (!stopped) timer = window.setTimeout(check, fiche.hasAttribute('data-tracking-pending') ? 2000 : 60000);
     };
@@ -12,14 +14,14 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             const pending = fiche.hasAttribute('data-tracking-pending');
             const url = new URL(fiche.dataset.trackingRefreshUrl, window.location.href);
-            if (pending) url.searchParams.set('block', '1');
+            url.searchParams.set('block', '1');
             const response = await fetch(url, {
                 credentials: 'same-origin', headers: {'X-Requested-With': 'XMLHttpRequest'},
                 signal: AbortSignal.timeout(20000)
             });
             if (!response.ok || response.redirected) { stopped = true; return; }
             const state = await response.json();
-            if (pending && state.html && !state.pending) {
+            if (state.html && (!pending || !state.pending) && (pending || availability!==state.availability)) {
                 const host = document.createElement('div');
                 host.innerHTML = state.html;
                 const next = host.firstElementChild;
@@ -29,13 +31,36 @@ document.addEventListener('DOMContentLoaded', () => {
                     next.querySelectorAll('.document-apercu-trigger').forEach(trigger => window.initialiserApercuDocument?.(trigger));
                 }
             }
+            if(version!==undefined && version!==state.version) fiche.dispatchEvent(new CustomEvent('tracking-document-updated',{bubbles:true}));
+            version=state.version;
+            availability=state.availability;
             if (!state.active_docx && !state.pending) stopped = true;
         } catch (error) {
             // Incident temporaire : nouvelle tentative sans recharger la page.
         } finally { schedule(); }
     };
-    schedule();
+    check();
     window.addEventListener('pagehide', () => { stopped = true; window.clearTimeout(timer); }, {once: true});
+});
+
+document.addEventListener('submit',async event=>{
+    const form=event.target.closest?.('[data-tracking-recreate]');
+    if(!form) return;
+    event.preventDefault();
+    if(!confirm('Recréer la fiche depuis les données AGIDA actuelles ? Les modifications manuelles du document disparu ne seront pas reprises.')) return;
+    const button=form.querySelector('button');button.disabled=true;
+    const overlay=document.getElementById('envoi-acte-attente');
+    const title=document.getElementById('attente-action-titre');
+    const detail=document.getElementById('attente-action-detail');
+    if(title) title.textContent='Recréation de la fiche de suivi en cours…';
+    if(detail) detail.textContent='Préparation de la fiche depuis les données AGIDA actuelles.';
+    if(overlay) overlay.hidden=false;
+    try {
+        const response=await fetch(form.action,{method:'POST',body:new FormData(form),credentials:'same-origin'});
+        const result=await response.json();
+        if(!response.ok) throw Error(result.erreur || 'Recréation impossible.');
+        window.location.reload();
+    } catch(error) {if(overlay) overlay.hidden=true;alert(error.message);button.disabled=false;}
 });
 
 // Charger le remplacement de PDF avec le même indicateur que les changements d'étape.

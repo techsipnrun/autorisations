@@ -23,18 +23,18 @@ from autorisations.models.models_generation import Balise, DocumentTemplate, Doc
 from autorisations.models.models_instruction import Dossier, Demarche
 from instruction.templatetags.group_tags import est_concerne_par_le_dossier
 from .forms import DynamicDocumentForm
-from .services.context_utils import merge_contexts
-from .services.preparation import DocumentPreparationService
-from .services.partial_preview import partial_preview_context
-from .services.validation import GenerationContextValidator, lire_contexte, valeur_vide
-from .services.docx_renderer import DocxRenderer, DocxRenderError, build_preview_filename
-from .services.pdf_preview import PdfPreviewService, PdfPreviewError
-from .services.output import DocumentOutputError
-from .services.record_generation import RecordGenerationService
-from .services.history import dossier_history, read_generated_document
-from .services.numbers import number_kind, session_state, selected_number
-from .services.filename import resolve_filename
-from .services.filename_editor import filename_editor_context
+from document_generation.services.generation.context_utils import merge_contexts
+from document_generation.services.generation.preparation import DocumentPreparationService
+from document_generation.services.rendering.partial_preview import partial_preview_context
+from document_generation.services.generation.validation import GenerationContextValidator, lire_contexte, valeur_vide
+from document_generation.services.rendering.docx_renderer import DocxRenderer, DocxRenderError, build_preview_filename
+from document_generation.services.rendering.pdf_preview import PdfPreviewService, PdfPreviewError
+from document_generation.services.files.output import DocumentOutputError
+from document_generation.services.generation.record_generation import RecordGenerationService
+from document_generation.services.files.history import dossier_history, read_generated_document
+from document_generation.services.files.numbers import number_kind, session_state, selected_number
+from document_generation.services.files.filename import resolve_filename
+from document_generation.services.files.filename_editor import filename_editor_context
 
 logger = logging.getLogger(__name__)
 
@@ -178,14 +178,14 @@ def generer_document(request, num_dossier, template_id, _shell=None, _work=None)
         dossier._generation_number = number_reservation.numero if number_reservation else None
         filename_values = filename_editor_context(filename_pattern, dossier, dossier._generation_number, numbering_kind=numbering_kind)
         prepared = DocumentPreparationService().prepare(dossier, template)
-        from .services.known_values import refresh_known_submission
+        from document_generation.services.sources.known_values import refresh_known_submission
         submitted = refresh_known_submission(prepared['balises'], prepared['known_context'], submitted, on_arrival=request.method == 'GET')
         if submitted is not None:
             known_edited = submitted.get('edit_known') == '1'
             known_edit_groups = {key for key in ('agida', 'formulaire') if submitted.get(f'edit_known_{key}', '1') == '1' and known_edited}
         rows, errors = [row for row in prepared['known_rows'] if row['code'] != 'document.numero'], list(prepared["errors"])
         if not errors:
-            from .services.validation import ABSENT
+            from document_generation.services.generation.validation import ABSENT
             condition_rules = {b.code: getattr(b, 'visibility_rule', None) for b in prepared['balises']}
             for b in prepared['balises']:
                 value = lire_contexte(prepared['known_context'], b.code)
@@ -402,7 +402,7 @@ def download_generated(request, num_dossier, generation_id):
     generation = get_object_or_404(DocumentGeneration.objects.select_related('id_document'),
                                    pk=generation_id, id_dossier=dossier)
     if generation.id_template_id and generation.id_template.usage == 'fiche_suivi':
-        from .services.tracking_queue import enabled
+        from document_generation.services.tracking.queue import enabled
         if not enabled():
             raise Http404('La fonctionnalité Fiche de suivi est désactivée.')
     try:

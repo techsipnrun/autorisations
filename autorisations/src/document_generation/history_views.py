@@ -9,10 +9,10 @@ from django.views.decorators.http import require_GET, require_POST
 
 from autorisations.models.models_generation import DocumentGeneration
 from .views import _dossier_context
-from .services.output import DocumentOutputError
-from .services.history_files import check_files, candidates, remove_from_history, reassociate
-from .services.act_file_guard import act_file_status, act_file_provenance
-from .services.history import history_queryset
+from document_generation.services.files.output import DocumentOutputError
+from document_generation.services.files.history_files import check_files, candidates, remove_from_history, reassociate
+from document_generation.services.files.act_file_guard import act_file_status, act_file_provenance
+from document_generation.services.files.history import history_queryset
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 def act_status(request, num_dossier):
     dossier = _dossier_context(request, num_dossier)
     def operation():
-        from .services.report_file_guard import generated_report_files
+        from document_generation.services.files.report_file_guard import generated_report_files
         return {**act_file_status(dossier), 'recognized_files': act_file_provenance(dossier),
                 'generated_report_files': generated_report_files(dossier)}
     response = api_result(operation)

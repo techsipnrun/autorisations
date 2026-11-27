@@ -108,9 +108,10 @@ class TrackingVisitTests(SimpleTestCase):
                  patch('document_generation.views._dossier_context', return_value=SimpleNamespace(
                      id_etape_dossier=SimpleNamespace(est_archivage=archived))), \
                  patch.object(tracking_views.FicheSuivi, 'objects') as fiches, \
+                 patch('document_generation.services.tracking.availability.file_state',return_value='available'), \
                  patch.object(visit, 'refresh_on_visit') as refresh:
                 fiches.select_related.return_value.filter.return_value.first.return_value = self.row(
-                    id_generation=SimpleNamespace(id_document=SimpleNamespace(titre=filename)))
+                    id_generation=SimpleNamespace(id_document=SimpleNamespace(titre=filename)),empreinte_fichier='test')
                 response = tracking_views.check_refresh(request, 34865338)
                 self.assertEqual(response.status_code, 200)
                 if not archived and filename.endswith('.docx'):

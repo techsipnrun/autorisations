@@ -9,6 +9,7 @@ from unittest.mock import patch, MagicMock
 
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, ProgrammingError
+from django.db.models import Q
 from django.http import Http404
 from django.test import SimpleTestCase, RequestFactory, override_settings
 
@@ -135,7 +136,10 @@ class GenerationHistoryTests(SimpleTestCase):
             query.return_value.filter.return_value.select_related.return_value.defer.return_value = []
             self.assertEqual(dossier_history(dossier), {'generation_history': []})
         query.assert_called_once_with(id_dossier=dossier)
-        query.return_value.exclude.assert_called_once_with(id_template__usage='fiche_suivi')
+        query.return_value.exclude.assert_called_once_with(
+            Q(id_template__usage='fiche_suivi')
+            | Q(id_document__id_nature__nature__in=['Fiche de suivi', 'Fiche de suivi signée'])
+            | Q(fiche_suivi__isnull=False))
         query.return_value.filter.return_value.select_related.return_value.defer.assert_called_once_with('context_snapshot', 'file_corrections')
         query.return_value.values.assert_called_once_with('pk')
 

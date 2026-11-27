@@ -15,6 +15,7 @@
     <link rel="icon" type="image/x-icon" href="{% static 'instruction/img/favicon.ico' %}">
 
     <!-- CSS -->
+    <link rel="stylesheet" href="{% static 'instruction/css/tracking.css' %}?v=3">
     <link rel="stylesheet" href="{% static 'instruction/css/dossier.css' %}?v=31">
     <link rel="stylesheet" href="{% static 'instruction/css/preinstruction_dossier.css' %}">
     <link rel="stylesheet" href="{% static 'instruction/css/dossier_manif_sportive.css' %}?v=3">
@@ -38,10 +39,10 @@
     <script src="{% static 'instruction/js/copie_chemin.js' %}"></script>
 
     <!-- JS commun à instruction_dossier et preinstruction_dossier -->
-    <script src="{% static 'instruction/js/dossier_commun.js' %}?v=14"></script>
+    <script src="{% static 'instruction/js/dossier_commun.js' %}?v=17"></script>
     <script src="{% static 'instruction/js/actions_dossier.js' %}?v=2" defer></script>
     <link rel="stylesheet" href="{% static 'instruction/css/etape_loading.css' %}?v=1">
-    <script src="{% static 'instruction/js/document_hover_preview.js' %}?v=7" data-jszip-url="{% static 'document_generation/vendor/jszip-3.10.2.min.js' %}" data-docx-url="{% static 'document_generation/vendor/docx-preview-0.4.1.min.js' %}"></script>
+    <script src="{% static 'instruction/js/document_hover_preview.js' %}?v=10" data-jszip-url="{% static 'document_generation/vendor/jszip-3.10.2.min.js' %}" data-docx-url="{% static 'document_generation/vendor/docx-preview-0.4.1.min.js' %}"></script>
     <link rel="stylesheet" href="{% static 'instruction/css/dossiers_lies.css' %}?v=4">
     <link rel="stylesheet" href="{% static 'instruction/css/dossier_actions_menu.css' %}?v=4">
     <script src="{% static 'instruction/js/dossiers_lies.js' %}?v=3" defer></script>
@@ -630,6 +631,8 @@
                         </a>
                     </div>
                 </div>
+                {% include 'instruction/refacto/tracking_block.html' %}
+
 
                 
                 {% if dossier.id_groupeinstructeur %}

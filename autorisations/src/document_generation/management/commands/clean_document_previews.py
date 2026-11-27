@@ -1,5 +1,5 @@
 from django.core.management.base import BaseCommand, CommandError
-from document_generation.services.pdf_preview import clean_previews, PdfPreviewError
+from document_generation.services.rendering.pdf_preview import clean_previews, PdfPreviewError
 
 
 class Command(BaseCommand):

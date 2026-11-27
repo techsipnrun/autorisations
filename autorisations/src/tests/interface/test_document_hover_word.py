@@ -20,7 +20,10 @@ class DocumentHoverWordTests(SimpleTestCase):
         script=(root/'instruction/static/instruction/js/document_hover_preview.js').read_text(encoding='utf-8')
         document=Document();document.add_heading('Projet de test',level=1)
         document.add_paragraph('Reference TEST/LC/JPD')
-        document.add_table(rows=1,cols=1).cell(0,0).text='Texte dans un tableau'
+        table=document.add_table(rows=1,cols=1);cell=table.cell(0,0);cell.text='Texte dans un tableau'
+        from docx.oxml import OxmlElement
+        wrapper=OxmlElement('w:sdt');content=OxmlElement('w:sdtContent')
+        cell._tc.addprevious(wrapper);content.append(cell._tc);wrapper.append(content)
         stream=BytesIO();document.save(stream)
         encoded=base64.b64encode(stream.getvalue()).decode()
         html=f'''<!doctype html><html><head><meta charset="utf-8">
@@ -35,7 +38,7 @@ class DocumentHoverWordTests(SimpleTestCase):
             try {{
                 if(requests || window.docx || window.JSZip)throw Error('Chargement anticipe');
                 const trigger=document.querySelector('button');trigger.click();
-                await wait(()=>document.querySelector('iframe')?.contentDocument?.body.textContent.includes('Texte dans un tableau'));
+                await wait(()=>document.querySelector('iframe')?.contentDocument?.body?.textContent.includes('Texte dans un tableau'));
                 const frame=document.querySelector('iframe'),doc=frame.contentDocument;
                 if(!doc.body.textContent.includes('Reference TEST/LC/JPD') || !doc.querySelector('section.docx'))throw Error('Word incomplet');
                 if(doc.querySelector('.notice'))throw Error('Avertissement encore present');

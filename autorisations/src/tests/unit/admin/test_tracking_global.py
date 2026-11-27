@@ -79,3 +79,12 @@ class TrackingGlobalTests(SimpleTestCase):
             TrackingVisitMiddleware(lambda request: response)(request)
             refresh.assert_called_once()
             dossier.assert_not_called()
+
+    def test_preinstruction_numero_triggers_individual_refresh(self):
+        from document_generation.middleware import TrackingVisitMiddleware
+        request = Mock(method='GET', resolver_match=Mock(kwargs={'numero':35688345}), user=Mock(is_authenticated=True), headers={})
+        response = Mock(status_code=200)
+        response.get.return_value = 'text/html; charset=utf-8'
+        with patch('document_generation.middleware.refresh_global_on_visit'), patch('document_generation.middleware.refresh_on_visit') as refresh:
+            TrackingVisitMiddleware(lambda request: response)(request)
+            refresh.assert_called_once_with(35688345)
