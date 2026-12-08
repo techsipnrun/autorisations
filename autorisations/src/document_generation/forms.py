@@ -40,10 +40,21 @@ class DocumentTemplateForm(forms.ModelForm):
         fields = ("nom", "id_nature", "chemin_relatif", "actif", "demarches", "destination_relative", "nom_fichier", "usage", "sources_suivi")
 
 
+class MultiChoiceWidget(forms.CheckboxSelectMultiple):
+    template_name = 'document_generation/widgets/multiselect.html'
+
+
 class BaliseConfigurationForm(forms.ModelForm):
+    choix = forms.CharField(required=False, widget=forms.Textarea, label='Choix proposés')
+
+    def clean_choix(self):
+        if self.cleaned_data.get('type') != Balise.Type.MULTISELECT:
+            return []
+        return [line.strip() for line in (self.cleaned_data.get('choix') or '').splitlines() if line.strip()]
+
     class Meta:
         model = Balise
-        fields = ("code", "libelle", "source", "id_template", "source_propriete", "type", "libelle_element", "help_text", "actif")
+        fields = ("code", "libelle", "source", "id_template", "source_propriete", "type", "choix", "libelle_element", "help_text", "actif")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -52,9 +63,10 @@ class BaliseConfigurationForm(forms.ModelForm):
         self.fields['source_propriete'] = forms.ChoiceField(required=False, choices=[('', 'Choisir une information')]
             + grouped_property_choices())
         self.fields['type'].choices = [(value, label) for value, label in Balise.Type.choices
-                                      if value not in (Balise.Type.SELECT, Balise.Type.MULTISELECT)]
+                                      if value != Balise.Type.SELECT]
         if self.instance.pk:
             self.fields['code'].disabled = True
+            self.initial['choix']='\n'.join(self.instance.choix or [])
 
     def clean(self):
         data = super().clean()
@@ -108,6 +120,9 @@ class DynamicDocumentForm(forms.Form):
                        help_text='' if (balise.source_propriete or balise.code) == 'dossier.numero' else balise.help_text)
         if balise.type == Balise.Type.TEXT:
             return forms.CharField(**options)
+        if balise.type == Balise.Type.MULTISELECT:
+            return forms.MultipleChoiceField(choices=[(c,c) for c in balise.choix],
+                widget=MultiChoiceWidget, **options)
         if balise.type == Balise.Type.LIST:
             return RepeatedTextField(widget=RepeatedTextWidget(balise.libelle_element), **options)
         if balise.type == Balise.Type.TEXTAREA:

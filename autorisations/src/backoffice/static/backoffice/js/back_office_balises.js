@@ -84,6 +84,9 @@ document.addEventListener('DOMContentLoaded',()=>{
     }
     function sourceVisibility() {
         const global=form.elements.source.value==='AGIDA';
+        const multiple=form.elements.type.value==='MULTISELECT';
+        panel.querySelector('[data-balise-choices]').hidden=!multiple;form.elements.choix.required=multiple;
+        for(const option of form.elements.type.options) if(option.value==='MULTISELECT') option.disabled=form.elements.source.value!=='MANUELLE';
         panel.querySelector('[data-balise-template]').hidden=global;
         form.elements.id_template.disabled=global;form.elements.id_template.required=!global;
         panel.querySelector('[data-balise-property]').hidden=form.elements.source.value!=='AGIDA';
@@ -114,7 +117,9 @@ document.addEventListener('DOMContentLoaded',()=>{
             const below=window.innerHeight-rect.bottom-12,above=rect.top-12;
             const height=Math.min(320,Math.max(below,above));
             popup.style.maxHeight=`${Math.max(0,height)}px`;
-            popup.style.top=`${below>=Math.min(200,height) ? rect.bottom+4 : Math.max(12,rect.top-Math.min(popup.scrollHeight,height)-4)}px`;
+            const popupHeight=Math.min(popup.scrollHeight,height,window.innerHeight-24);
+            const preferredTop=below>=Math.min(200,height) ? rect.bottom+4 : rect.top-popupHeight-4;
+            popup.style.top=`${Math.max(12,Math.min(preferredTop,window.innerHeight-popupHeight-12))}px`;
         }
         function sync() {
             trigger.textContent=select.selectedOptions[0]?.textContent || 'Choisir un champ';
@@ -229,6 +234,7 @@ document.addEventListener('DOMContentLoaded',()=>{
             details.append(summary,list);impact.append(details);
         }
         options(form.elements.source_propriete,data.proprietes,'Choisir une information');options(form.elements.type,data.types,'Choisir un type');
+        form.elements.choix.value=(current?.choix || []).join('\n');
         for(const name of ['code','libelle','source','source_propriete','type','libelle_element','help_text']) form.elements[name].value=current?.[name] || '';
         form.elements.code.disabled=!!current;
         options(form.elements.id_template,data.templates || [],'Choisir un template');

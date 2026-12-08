@@ -2587,3 +2587,31 @@
 .avis-validation-fields:disabled { opacity:.55; }
 
 form[action$="/changer-etape/valider-relecture-qualite/"] .nature-acte + .envoi-pour-validation-avant-signature { margin-top: 1rem; }
+
+/* Sélection des demandes à valider : choix multiples sans touche Ctrl. */
+.avis-dossier .avis-validation-select {
+    position: relative; width: max-content; max-width: 100%; margin: 0;
+    padding: 0; border: 0; background: transparent; font-size: .9rem;
+}
+.avis-validation-select > summary {
+    display: flex; align-items: center; gap: .8rem; cursor: pointer;
+    padding: .5rem .7rem; border: 1px solid #b8c5bd; border-radius: 6px;
+    background: white; color: #23392b; list-style: none; overflow-wrap: anywhere;
+}
+.avis-validation-select > summary::-webkit-details-marker { display: none; }
+.avis-validation-select > summary::after { content: '\2304'; margin-left: auto; }
+.avis-validation-select > summary:focus-visible { outline: 2px solid #006131; outline-offset: 2px; }
+.avis-validation-options {
+    position: absolute; z-index: 20; top: calc(100% + .3rem); left: 0;
+    width: max-content; min-width: 100%; max-width: min(38rem, calc(100vw - 3rem));
+    max-height: 18rem; overflow: auto; box-sizing: border-box; padding: .3rem;
+    background: white; border: 1px solid #b8c5bd; border-radius: 6px;
+    box-shadow: 0 4px 14px #0002;
+}
+.avis-dossier .avis-validation-options label {
+    display: flex; align-items: center; gap: .5rem; margin: 0; padding: .5rem;
+    font-weight: normal; font-size: .9rem; cursor: pointer;
+}
+.avis-validation-options label:hover { background: #f0f5f2; }
+.avis-validation-options input[type=checkbox] { width: 1rem; height: 1rem; flex: 0 0 auto; margin: 0; accent-color: #006131; }
+#avis-selectionnes[hidden] { display: none; }

@@ -1692,3 +1692,18 @@ La recreation reverifie l'absence sous le verrou de synchronisation et repart du
 modele et des donnees actuels, sans les modifications manuelles perdues. Elle est
 refusee pour les PDF signes, les dossiers archives et les journaux non resolus.
 Aucun fichier existant n'est ecrase ; aucune recreation silencieuse.
+
+### Balise de saisie instructeur a choix multiples
+
+Executer `0043_balises_choix_multiples.sql` en DEV puis PROD avant le code,
+puis 0099 en dernier. Le champ JSONB `generation.balise.choix` conserve les
+libelles dans l'ordre configure. Aucune balise n'est creee automatiquement.
+Dans le back-office : origine Saisie instructeur, type Liste a choix multiples,
+un choix par ligne (1 a 100, distincts, 200 caracteres chacun).
+Dans le formulaire : cases a cocher dans un menu qui reste ouvert. La selection
+est conservee dans le brouillon dossier/template. Dans Word, `{{ ma_balise }}`
+affiche les libelles separes par ", ", dans l'ordre du catalogue, sans doublons.
+Les valeurs hors catalogue sont refusees. Les conditions et le caractere
+obligatoire du lien template-balise restent applicables. Retirer/renommer un
+choix invalide les anciennes selections correspondantes : les corriger a la
+prochaine ouverture du formulaire.

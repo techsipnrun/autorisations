@@ -41,6 +41,8 @@ def partial_preview_context(prepared, form, known_form, *, known_edited=False,
         # Ne jamais injecter une saisie mal typée, ni inventer de valeur métier.
         if invalid or valeur_vide(value):
             value = [] if balise.type == 'LIST' else None
+        if balise.type == 'MULTISELECT' and isinstance(value, (list, tuple)):
+            value = ', '.join(choice for choice in balise.choix if choice in value)
         set_nested_value(context, balise.code, value)
     if numbering_kind and not any(b.code == 'document.numero' for b in prepared['balises']):
         set_nested_value(context, 'document.numero', number)

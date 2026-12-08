@@ -63,13 +63,20 @@ class GenerationAutosaveTests(SimpleTestCase):
         <section class="known-information"><input name="edit_known" value="1"><button type="button" class="edit-known"></button>
         <div id="known-editor"><fieldset><input name="known-balise_1" value="Commune"></fieldset></div><div id="known-display"></div></section>
         <section class="manual-fields"><input name="balise_2" value="Nom"><input name="balise_3" type="checkbox" checked>
+        <input name="balise_5" type="checkbox" value="SAADD" checked><input name="balise_5" type="checkbox" value="SPPN">
+        <input name="balise_6" type="checkbox" value="SAADD">
         <select name="balise_4" multiple><option value="a" selected>A</option><option value="b" selected>B</option></select>
         <input name="number_selection" value="reserved"><input name="output_filename" value="custom"></section></form><pre id="result"></pre>
         <script>localStorage.clear();</script>'''
         html += f'<script>{script}</script>'
         html += '''<script>
         window.saveDocumentGenerationDraft();
+        const draft=JSON.parse(localStorage.getItem('agida:generation-draft:1:2:3'));
+        draft.balise_5.reverse();
+        draft.balise_6=[{value:'Ancienne saisie texte'}];
+        localStorage.setItem('agida:generation-draft:1:2:3',JSON.stringify(draft));
         const form=document.querySelector('form');
+        form.elements.balise_5[0].checked=false;
         form.elements['known-balise_1'].value='';form.elements.balise_2.value='';form.elements.balise_3.checked=false;
         [...form.elements.balise_4.options].forEach(option=>option.selected=false);
         form.elements.number_selection.value='';form.elements.output_filename.value='default';
@@ -81,6 +88,9 @@ class GenerationAutosaveTests(SimpleTestCase):
             if(form.elements['known-balise_1'].value!=='Commune' || form.elements.balise_2.value!=='Nom'
                 || !form.elements.balise_3.checked || form.elements.balise_4.selectedOptions.length!==2) throw Error('Restoration failed');
             if(form.elements.number_selection.value || form.elements.output_filename.value!=='default') throw Error('Number or filename restored');
+            if(!form.elements.balise_5[0].checked || form.elements.balise_5[1].checked
+                || form.elements.balise_5[0].value!=='SAADD' || form.elements.balise_5[1].value!=='SPPN'
+                || form.elements.balise_6.value!=='SAADD') throw Error('Checkbox choices corrupted by draft');
             if(localStorage.getItem('agida:generation-draft:2:2:3') || localStorage.getItem('agida:generation-draft:1:3:3')
                 || localStorage.getItem('agida:generation-draft:1:2:4')) throw Error('Scope leaked');
             document.querySelector('#result').textContent='AUTOSAVE_OK';

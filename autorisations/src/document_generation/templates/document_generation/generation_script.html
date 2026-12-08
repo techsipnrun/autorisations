@@ -1,6 +1,8 @@
 {{ generation_conditions|json_script:'generation-conditions' }}
 <script>
 (() => {
+    document.addEventListener('click',event=>document.querySelectorAll('[data-multiselect][open]').forEach(menu=>{if(!menu.contains(event.target)) menu.open=false;}));
+    document.addEventListener('keydown',event=>{if(event.key==='Escape') document.querySelectorAll('[data-multiselect][open]').forEach(menu=>{menu.open=false;menu.querySelector('summary').focus();});});
     document.querySelectorAll('[data-copy-destination]').forEach(button=>button.addEventListener('click',async()=>{
         const path=button.dataset.copyDestination.replaceAll('/',String.fromCharCode(92));
         const feedback=button.parentElement.querySelector('[data-copy-destination-feedback]');
@@ -70,6 +72,7 @@
             }
             values[code]=type==='BOOLEAN' ? (input.value==='' ? null : input.value==='true') :
                 ['INTEGER','DECIMAL'].includes(type) ? (input.value==='' ? null : Number(input.value)) :
+                type==='MULTISELECT' ? inputs.filter(item=>item.name===input.name && item.checked).map(item=>item.value) :
                 type==='LIST' ? inputs.filter(item=>item.name===input.name).map(item=>item.value).filter(Boolean) : input.value;
         }
         for(const input of inputs) {
@@ -90,6 +93,14 @@
         }
         const fields=[...form.querySelectorAll('input,select,textarea')];
         let valid=fields.filter(field=>!field.disabled).every(field=>field.validity.valid && (!field.required || field.value.trim()!==''));
+        for(const group of form.querySelectorAll('[data-multiselect]')) {
+            const checkboxes=[...group.querySelectorAll('input[type=checkbox]')];
+            const selected=checkboxes.filter(input=>input.checked);
+            const summary=group.querySelector('summary');
+            const selectionLabel=selected.length ? selected.map(input=>input.closest('label')?.textContent.trim() || input.value).join(', ') : 'Choisir une ou plusieurs valeurs';
+            if(summary.textContent!==selectionLabel) summary.textContent=selectionLabel;
+            if(!group.closest('[hidden]') && group.closest('[data-field-required="true"]') && !selected.length) valid=false;
+        }
         for(const group of form.querySelectorAll('[data-repeated-text]')) {
             if(group.closest('.field')?.hidden) continue;
             if(group.closest('[data-field-required="true"]') && ![...group.querySelectorAll('input')].some(input=>input.value.trim())) valid=false;
@@ -99,7 +110,8 @@
             const inputs=[...field.querySelectorAll('input,select,textarea')].filter(input=>!input.disabled);
             const emptyList=field.dataset.fieldRequired==='true' && field.querySelector('[data-repeated-text]') && !inputs.some(input=>input.value.trim());
             const invalid=inputs.some(input=>!input.validity.valid || (input.required && !input.value.trim()));
-            const incomplete=Boolean(emptyList || invalid);
+            const emptyMultiple=field.dataset.fieldRequired==='true' && field.querySelector('[data-multiselect]') && !inputs.some(input=>input.type==='checkbox' && input.checked);
+            const incomplete=Boolean(emptyList || emptyMultiple || invalid);
             field.classList.toggle('needs-attention',incomplete);
             const hint=field.querySelector('[data-field-status]');
             if(hint) {
@@ -112,7 +124,7 @@
             const missing=[...block.querySelectorAll('[data-information-field]')].some(row=>
                 !row.hidden && !row.closest('[hidden]') && (()=>{
                     const inputs=[...row.querySelectorAll('input,select,textarea')].filter(input=>input.willValidate);
-                    return inputs.length>0 && (inputs.some(input=>!input.validity.valid) || inputs.every(input=>!input.value.trim()));
+                    return row.querySelector('[data-multiselect]') ? !inputs.some(input=>input.type==='checkbox' && input.checked) : inputs.length>0 && (inputs.some(input=>!input.validity.valid) || inputs.every(input=>!input.value.trim()));
                 })()) ||
                 [...block.querySelectorAll('[data-information-value]')].some(value=>!value.closest('[hidden]') && ['', '—'].includes(value.textContent.trim())) ||
                 Boolean(block.querySelector('.output-variable.is-pending')) ||
@@ -185,7 +197,7 @@
                 missing:block.querySelector('[data-known-missing]'),
                 saved:inputs.map(input=>input.value),savedOrigins:inputs.map(input=>input.originControl?.value),active:groupFlag?.value==='1'};
     });
-    const manualValues=()=>[...form.querySelectorAll('input,select,textarea')].filter(input=>input.name.startsWith('balise_') || ['number_selection','output_filename'].includes(input.name)).map(input=>[input.name,input.value]);
+    const manualValues=()=>[...form.querySelectorAll('input,select,textarea')].filter(input=>input.name.startsWith('balise_') || ['number_selection','output_filename'].includes(input.name)).map(input=>[input.name,input.type==='checkbox' ? input.checked : input.value]);
     const initialManual=JSON.stringify(manualValues());
     const initialKnown=groups.map(group=>group.inputs.map(input=>input.value));
     let leaving=false;

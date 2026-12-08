@@ -1487,6 +1487,7 @@ def afficher_annexe(request, chemin, titre=None):
                     width, height = height, width
                 if width > 0 and height > 0:
                     response['X-Document-Aspect-Ratio'] = str(width / height)
+                    response['X-Document-Page-Height'] = str(height)
             except Exception:
                 pass  # L'absence de dimensions ne doit pas empêcher la lecture du fichier.
         disposition = "attachment" if request.GET.get("download") == "1" else "inline"
@@ -1573,9 +1574,8 @@ def gestion_groupes(request):
             # ---- Règles NON superuser ----
             if not is_admin:
                 if action == "remove":
-                    # ne peut retirer que lui-même
-                    if cible.id != request.user.id:
-                        return forbid("Vous ne pouvez retirer que vous-même d’un groupe.")
+                    if cible.id != request.user.id and not groupe.user_set.filter(id=request.user.id).exists():
+                        return forbid("Vous ne pouvez retirer des utilisateurs que des groupes auxquels vous appartenez.")
                 elif action == "add":
                     # peut toujours s'ajouter lui-même
                     if cible.id != request.user.id:
@@ -1604,9 +1604,10 @@ def gestion_groupes(request):
             # ---- Règles NON superuser ----
             if not is_admin:
                 if action == "remove":
-                    # ne peut retirer que lui-même
-                    if cible.id != instructeur_connecte.id:
-                        return forbid("Vous ne pouvez retirer que vous-même d’un groupe instructeur.")
+                    if cible.id != instructeur_connecte.id and not GroupeinstructeurInstructeur.objects.filter(
+                        id_groupeinstructeur=groupe, id_instructeur=instructeur_connecte
+                    ).exists():
+                        return forbid("Vous ne pouvez retirer des instructeurs que des groupes instructeurs auxquels vous appartenez.")
                 elif action == "add":
                     # peut toujours s'ajouter lui-même
                     if cible.id != instructeur_connecte.id:
@@ -1648,6 +1649,9 @@ def gestion_groupes(request):
 
     users = User.objects.all().order_by('username')
 
+    for groupe in groupes:
+        groupe.peut_retirer_membres = user.is_superuser or user in groupe.user_set.all()
+
     # Séparation des groupes
     groupes_saadd = [g for g in groupes if "SAADD" in g.name.upper()]
     groupes_sppn = [g for g in groupes if "SPPN" in g.name.upper()]
@@ -1666,6 +1670,12 @@ def gestion_groupes(request):
                 for lien in g.groupeinstructeurinstructeur_set.all()
             )
         ]
+
+    for groupe in groupes_instructeurs:
+        groupe.peut_retirer_membres = user.is_superuser or any(
+            lien.id_instructeur.email == user.email
+            for lien in groupe.groupeinstructeurinstructeur_set.all()
+        )
 
     # on construit un dict {groupe_id: [ids instructeurs déjà dedans]}
     instructeurs_groupes_map = {

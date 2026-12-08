@@ -10,7 +10,7 @@
                 {{ lien.id_instructeur.id_agent_autorisations.prenom }}
                 {{ lien.id_instructeur.id_agent_autorisations.nom }}
 
-                {% if request.user.is_superuser or lien.id_instructeur.email == request.user.email %}
+                {% if groupe.peut_retirer_membres or lien.id_instructeur.email == request.user.email %}
                     <form method="post" style="display:inline;">
                         {% csrf_token %}
                         <input type="hidden" name="type" value="groupe_instructeur">

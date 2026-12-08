@@ -27,12 +27,17 @@
         }
         const indexes={};
         fields().forEach(input=>{
+            if(['checkbox','radio'].includes(input.type)) {
+                // Les valeurs des choix appartiennent au catalogue, jamais au brouillon.
+                const item=draft[input.name]?.find(item=>item.value===input.value && typeof item.checked==='boolean');
+                if(item) input.checked=item.checked;
+                return;
+            }
             const item=draft[input.name]?.[indexes[input.name] || 0];
             indexes[input.name]=(indexes[input.name] || 0)+1;
             if(!item || typeof item.value!=='string') return;
             input.value=item.value;
             if(input.multiple && Array.isArray(item.selected)) [...input.options].forEach(option=>{option.selected=item.selected.includes(option.value);});
-            if(['checkbox','radio'].includes(input.type)) input.checked=Boolean(item.checked);
         });
         for(const input of form.querySelectorAll('[data-known-id]')) {
             const id=input.dataset.knownId;

@@ -260,6 +260,10 @@ def source_errors(balise):
         return ['document.numero est une balise système réservée, résolue depuis une réservation BDD.']
     if balise.source_propriete == 'document.numero' and balise.code != 'document.numero':
         return ['Utilisez le code système document.numero pour cette source.']
+    if balise.type == Balise.Type.MULTISELECT:
+        choices = getattr(balise, 'choix', [])
+        if balise.source != Balise.Source.MANUELLE or not isinstance(choices, list) or not choices:
+            return ['Les choix multiples exigent une saisie instructeur et des choix configurés.']
     if balise.type == Balise.Type.LIST and balise.mode != Balise.Mode.A_RENSEIGNER:
         return ["La liste répétable doit être renseignée par l'instructeur."]
     source = balise.source

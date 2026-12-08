@@ -7,7 +7,7 @@
         {% for user in groupe.user_set.all %}
             <li>
                 {{ user.username }} – {{ user.email }}
-                {% if request.user.is_superuser or user.id == request.user.id %}
+                {% if groupe.peut_retirer_membres or user.id == request.user.id %}
                     <form method="post" style="display:inline;">
                         {% csrf_token %}
                         <input type="hidden" name="action" value="remove">

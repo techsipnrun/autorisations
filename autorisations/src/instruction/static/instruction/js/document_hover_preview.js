@@ -97,12 +97,26 @@ document.addEventListener("DOMContentLoaded", () => {
         const topLimit = Math.max(margin, (navbar?.getBoundingClientRect().bottom || 0) + margin);
         const availableHeight = Math.max(0, window.innerHeight - topLimit - bottomGap);
         const ratio = Number(popover.dataset.pageRatio) || (210 / 297);
-        const previewWidth = Math.min(availableHeight * ratio, window.innerWidth - 2 * margin);
-        const previewHeight = Math.min(availableHeight, previewWidth / ratio);
+        const isPdf = trigger.dataset.previewType === 'pdf';
+        // Réserver la barre d'outils et les marges du lecteur PDF, puis calculer
+        // la largeur de la page sur la hauteur restante, sans bandes inutiles.
+        const pdfChromeHeight = 90, pdfChromeWidth = 42;
+        const preferredWidth = isPdf
+            ? Math.max(0, availableHeight - pdfChromeHeight) * ratio + pdfChromeWidth
+            : availableHeight * ratio;
+        const previewWidth = Math.min(preferredWidth, window.innerWidth - 2 * margin);
+        const previewHeight = isPdf ? availableHeight : Math.min(availableHeight, previewWidth / ratio);
 
         popover.style.width = `${previewWidth}px`;
         popover.style.height = `${previewHeight}px`;
         popover.style.maxHeight = `${availableHeight}px`;
+        if (isPdf) {
+            // Un point PDF vaut 96/72 pixels CSS au zoom 100 %.
+            const pageHeight = Number(popover.dataset.pageHeight) || 841.89;
+            const pagePixels = Math.max(1, Math.min(availableHeight - pdfChromeHeight,
+                (previewWidth - pdfChromeWidth) / ratio));
+            popover.dataset.pdfZoom = String(Math.max(1, Math.floor(pagePixels / (pageHeight * 96 / 72) * 100)));
+        }
 
         const triggerRect = trigger.getBoundingClientRect();
         const popoverRect = popover.getBoundingClientRect();
@@ -192,10 +206,12 @@ document.addEventListener("DOMContentLoaded", () => {
                     const pdfBlob = await response.blob();
                     const ratio = Number(response.headers.get('X-Document-Aspect-Ratio'));
                     if (ratio > 0 && Number.isFinite(ratio)) popover.dataset.pageRatio = String(ratio);
+                    const height = Number(response.headers.get('X-Document-Page-Height'));
+                    if (height > 0 && Number.isFinite(height)) popover.dataset.pageHeight = String(height);
                     positionPreview(trigger, popover, bridge);
-                    previewElement = document.createElement("embed");
-                    previewElement.src = URL.createObjectURL(pdfBlob) + '#view=Fit';
-                    previewElement.type = "application/pdf";
+                    // Afficher toute la page, y compris son bas, sans défilement.
+                    previewElement = document.createElement("iframe");
+                    previewElement.src = URL.createObjectURL(pdfBlob) + '#zoom=' + popover.dataset.pdfZoom;
                     previewElement.title = "Aperçu PDF";
                 } else {
                     previewElement = document.createElement("img");

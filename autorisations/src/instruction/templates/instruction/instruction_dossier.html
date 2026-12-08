@@ -17,7 +17,7 @@
 
     <!-- CSS -->
     <link rel="stylesheet" href="{% static 'instruction/css/dossier.css' %}?v=31">
-    <link rel="stylesheet" href="{% static 'instruction/css/instruction_dossier.css' %}?v=21">
+    <link rel="stylesheet" href="{% static 'instruction/css/instruction_dossier.css' %}?v=22">
     <link rel="stylesheet" href="{% static 'instruction/css/dossier_manif_sportive.css' %}?v=3">
     <link rel="stylesheet" href="{% static 'instruction/css/formulaire_carto.css' %}">
 
@@ -44,7 +44,7 @@
     <!-- JS commun à instruction_dossier et preinstruction_dossier -->
     <script src="{% static 'instruction/js/dossier_commun.js' %}?v=17"></script>
     <script src="{% static 'instruction/js/actions_dossier.js' %}?v=2" defer></script>
-    <script src="{% static 'instruction/js/document_hover_preview.js' %}?v=10" data-jszip-url="{% static 'document_generation/vendor/jszip-3.10.2.min.js' %}" data-docx-url="{% static 'document_generation/vendor/docx-preview-0.4.1.min.js' %}"></script>
+    <script src="{% static 'instruction/js/document_hover_preview.js' %}?v=17" data-jszip-url="{% static 'document_generation/vendor/jszip-3.10.2.min.js' %}" data-docx-url="{% static 'document_generation/vendor/docx-preview-0.4.1.min.js' %}"></script>
     <script src="{% static 'instruction/js/projet_acte_identique.js' %}?v=5" defer></script>
     <script src="{% static 'instruction/js/mails_dossier.js' %}?v=1" defer></script>
     <link rel="stylesheet" href="{% static 'instruction/css/dossiers_lies.css' %}?v=4">
@@ -1197,7 +1197,7 @@ Le Parc national de La Réunion</textarea>
                         </fieldset>
                         <!-- Sélection multiple des avis du dossier -->
                         <div class="avis-dossier">
-                            <label>Demandes d'avis à faire valider :</label>
+                            <label id="avis-selectionnes-label" for="avis-selectionnes">Demandes d'avis à faire valider :</label>
                             <select name="avis_selectionnes" id="avis-selectionnes" multiple size="{{ avis_statut_brouillon|length|default:1 }}" required>
                                 {% for da in avis_statut_brouillon %}
                                    
@@ -3068,6 +3068,41 @@ N’hésitez pas à me faire part de tout ajustement que vous jugeriez nécessai
 
 
         // Pour confirmer l'envoi pour Validation avant demande d'avis
+        document.addEventListener('DOMContentLoaded', () => {
+            const select = document.getElementById('avis-selectionnes');
+            if (!select) return;
+            const menu = document.createElement('details');
+            menu.className = 'avis-validation-select';
+            const summary = document.createElement('summary');
+            summary.setAttribute('aria-describedby', 'avis-selectionnes-label');
+            const options = document.createElement('div');
+            options.className = 'avis-validation-options';
+            const refresh = () => {
+                const selected = [...select.selectedOptions];
+                summary.textContent = selected.length === 1 ? selected[0].textContent.trim().replace(/\s+/g, ' ')
+                    : selected.length ? `${selected.length} demandes sélectionnées` : 'Choisir les demandes d’avis';
+            };
+            for (const option of select.options) {
+                const label = document.createElement('label');
+                const input = document.createElement('input');
+                input.type = 'checkbox'; input.checked = option.selected; input.disabled = option.disabled;
+                input.addEventListener('change', () => {
+                    option.selected = input.checked; refresh();
+                    select.dispatchEvent(new Event('change', {bubbles:true}));
+                });
+                label.append(input, document.createTextNode(option.textContent.trim().replace(/\s+/g, ' ')));
+                options.append(label);
+            }
+            menu.append(summary, options); select.after(menu); select.hidden = true;
+            select.closest('.avis-dossier').querySelector('.hint-text')?.remove();
+            document.addEventListener('click', event => { if (!menu.contains(event.target)) menu.open = false; });
+            menu.addEventListener('keydown', event => { if (event.key === 'Escape') { menu.open = false; summary.focus(); } });
+            select.form.addEventListener('reset', () => setTimeout(() => {
+                [...options.querySelectorAll('input')].forEach((input, i) => { input.checked = select.options[i].selected; }); refresh();
+            }));
+            refresh();
+        });
+
         function confirmerValidationAvantDemandeAvis() {
             const form = document.querySelector('#formulaire-validation-demande-avis form');
             effacerErreursFormulaire(form);

@@ -103,6 +103,7 @@ class Balise(models.Model):
     actif = models.BooleanField(default=True)
     source = models.CharField(max_length=12, choices=Source.choices, blank=True, default="")
     source_propriete = models.CharField(max_length=150, blank=True, default="")
+    choix = models.JSONField(default=list, blank=True, verbose_name="Choix proposés")
     libelle_element = models.CharField(max_length=100, blank=True, default="Élément", verbose_name="Libellé d'un élément")
     id_template = models.ForeignKey('DocumentTemplate', models.CASCADE, null=True, blank=True,
         db_column='id_template', related_name='balises_locales', verbose_name='Template de rattachement')
@@ -136,6 +137,13 @@ class Balise(models.Model):
             and self.source_propriete == 'document.numero' and self.type == self.Type.TEXT
         ):
             raise ValidationError('document.numero est une balise système obligatoire de type Texte, source AGIDA document.numero.')
+        if self.type == self.Type.MULTISELECT:
+            if self.source != self.Source.MANUELLE:
+                raise ValidationError({'type': 'Les choix multiples sont réservés à la saisie instructeur.'})
+            if (not isinstance(self.choix, list) or not 1 <= len(self.choix) <= 100
+                    or any(not isinstance(c, str) or not c.strip() or len(c) > 200 for c in self.choix)
+                    or len({c.strip().casefold() for c in self.choix}) != len(self.choix)):
+                raise ValidationError({'choix': 'Indiquez de 1 à 100 choix distincts, non vides (200 caractères maximum chacun).'})
         if self.type == self.Type.LIST and self.mode != self.Mode.A_RENSEIGNER:
             raise ValidationError({"type": "La liste répétable est réservée à la saisie instructeur pour le moment."})
         if not self.source:

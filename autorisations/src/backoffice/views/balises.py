@@ -55,7 +55,7 @@ def catalogue(request):
                            'balise_codes': codes_utilises(template)}
                           for template in templates],
             'proprietes': [{'code': code, 'nom': PROPERTY_LABELS.get(code, code), 'description': PROPERTY_DESCRIPTIONS.get(code, ''), 'categorie': PROPERTY_CATEGORIES[code]} for code in AVAILABLE_PROPERTIES],
-            'types': [{'code': code, 'nom': label} for code, label in Balise.Type.choices if code not in ('SELECT', 'MULTISELECT')],
+            'types': [{'code': code, 'nom': label} for code, label in Balise.Type.choices if code != 'SELECT'],
             'demarches': [{'id': row.pk, 'nom': row.type} for row in Demarche.objects.exclude(type__isnull=True).exclude(type='').order_by('type', 'numero')]})
     except (ProgrammingError, OperationalError):
         return erreur_schema()
