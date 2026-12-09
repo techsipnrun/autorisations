@@ -15,7 +15,7 @@ from django.utils import timezone
 from autorisations.models.models_documents import Document, DossierDocument, DocumentNature, DocumentFormat
 from autorisations.models.models_generation import FicheSuivi, DocumentGeneration
 from document_generation.services.tracking.queue import enabled
-from document_generation.services.tracking.storage import TrackingStorage, TrackingReviewError, digest, packed
+from document_generation.services.tracking.storage import TrackingStorage, TrackingReviewError, TrackingBusyError, digest, packed
 from document_generation.services.files.output import _missing
 
 
@@ -112,7 +112,7 @@ def cycle_lock(pk):
     from document_generation.services.tracking.worker import advisory_lock
     with advisory_lock(pk) as acquired:
         if not acquired:
-            raise TrackingReviewError('Une actualisation est en cours. Réessayez dans quelques instants.')
+            raise TrackingBusyError('Une actualisation est en cours. Réessayez dans quelques instants.')
         yield
 
 
@@ -208,6 +208,20 @@ def confirm_signature(pk, token, *, user=None):
     fiche.etat_cycle, fiche.operation_cycle = 'signe', {}
     fiche.save(update_fields=['id_document_signe', 'id_deposant', 'etat_cycle', 'operation_cycle', 'date_modification'])
     return document
+
+
+def request_signature_reset(dossier_id):
+    """Programmer la remise à zéro dans le worker, avec son journal NAS habituel."""
+    if not enabled():
+        return
+    from .queue import request_sync
+    with transaction.atomic():
+        fiche = FicheSuivi.objects.select_for_update().filter(id_dossier_id=dossier_id, etat_cycle='actif').first()
+        if fiche is None or fiche.id_generation_id is None:
+            return
+        fiche.template_snapshot = {**fiche.template_snapshot, 'reset_signatures': str(uuid4())}
+        fiche.save(update_fields=['template_snapshot', 'date_modification'])
+        request_sync(dossier_id, existing_only=True)
 
 
 def prepare_reopening(pk, storage=None):

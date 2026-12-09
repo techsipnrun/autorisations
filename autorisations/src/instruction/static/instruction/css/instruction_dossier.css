@@ -2615,3 +2615,7 @@ form[action$="/changer-etape/valider-relecture-qualite/"] .nature-acte + .envoi-
 .avis-validation-options label:hover { background: #f0f5f2; }
 .avis-validation-options input[type=checkbox] { width: 1rem; height: 1rem; flex: 0 0 auto; margin: 0; accent-color: #006131; }
 #avis-selectionnes[hidden] { display: none; }
+.choix-intermediaire-dir + .envoi-pour-validation-avant-signature,
+.choix-intermediaire-ca + .envoi-pour-validation-avant-signature {
+    margin-top: .75rem;
+}

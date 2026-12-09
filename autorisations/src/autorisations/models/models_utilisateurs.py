@@ -179,6 +179,8 @@ class Instructeur(models.Model):
     id = models.AutoField(primary_key=True)
     id_ds = models.CharField(unique=True, blank=True, null=True)
     email = models.CharField(unique=True)
+    signature_png = models.BinaryField(null=True, blank=True, editable=False)
+    signature_modifiee_le = models.DateTimeField(null=True, blank=True, editable=False)
     id_agent_autorisations = models.ForeignKey(AgentAutorisations, models.RESTRICT, db_column='id_agent_autorisations', null=True, blank=True)
 
     class Meta:

@@ -444,7 +444,7 @@ class FicheSuivi(models.Model):
 class DocumentTag(models.Model):
     code = models.CharField(max_length=200, unique=True)
     libelle = models.CharField(max_length=200)
-    source = models.CharField(max_length=20, default='AGIDA', choices=[('AGIDA', 'Information AGIDA'), ('FORMULAIRE', 'Information du formulaire')])
+    source = models.CharField(max_length=20, default='AGIDA', choices=[('AGIDA', 'Information AGIDA'), ('FORMULAIRE', 'Information du formulaire'), ('MANUELLE', 'Saisie manuelle')])
     traitement = models.CharField(max_length=30, blank=True, default='')
     source_propriete = models.CharField(max_length=200, unique=True, null=True, blank=True,
         error_messages={'unique': 'Cette information AGIDA est déjà utilisée par un autre tag.'})
@@ -467,6 +467,10 @@ class DocumentTag(models.Model):
                 raise ValidationError('Choisissez une information du formulaire disponible, sans source AGIDA.')
             if not re.fullmatch(r'[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*', self.code or ''):
                 raise ValidationError('Nom de tag invalide.')
+        elif self.source == 'MANUELLE':
+            if self.source_propriete or self.traitement:
+                raise ValidationError('Un tag manuel ne doit avoir aucune source automatique ni traitement.')
+            validate_sources({self.code: {'origine': 'MANUELLE'}})
         else:
             raise ValidationError('Origine du tag invalide.')
 

@@ -1870,6 +1870,8 @@ def _repasser_en_instruction_impl(request):
                 raise
             logger.error(f"[DOSSIER {dossier.numero}] Repassage en Instruction par {request.user} : Impossible de remettre l'avis {avis.id} en 'Brouillon' : {e}")
 
+    if fiche_suivi_active() and not getattr(request, '_tracking_reopening', False):
+        tracking_cycle.request_signature_reset(dossier.pk)
     request._tracking_reopening_completed = True
     return redirect(request.META.get("HTTP_REFERER", "/"))
 

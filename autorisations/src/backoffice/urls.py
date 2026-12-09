@@ -5,9 +5,13 @@ from backoffice.views import accueil, actions, avis, cartographie, demarches, no
 from backoffice.views import documents
 from backoffice.views import balises
 from backoffice.views import tags
+from backoffice.views import utilisateurs
 
 
 urlpatterns = [
+    path('back-office/utilisateurs/', utilisateurs.catalogue, name='back_office_utilisateurs'),
+    path('back-office/utilisateurs/<int:utilisateur_id>/signature/', utilisateurs.enregistrer, name='back_office_utilisateur_signature'),
+    path('back-office/utilisateurs/<int:utilisateur_id>/signature/image/', utilisateurs.image, name='back_office_utilisateur_signature_image'),
     path('back-office/documents/tags/', tags.catalogue, name='back_office_tags'),
     path('back-office/documents/tags/champs/<int:demarche_id>/', tags.champs_dates, name='back_office_tag_champs'),
     path('back-office/documents/tags/creer/', tags.enregistrer, name='back_office_tag_creer'),

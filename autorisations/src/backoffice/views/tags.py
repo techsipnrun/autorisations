@@ -40,7 +40,7 @@ def catalogue(request):
                 'source': tag.source, 'traitement': tag.traitement,
                 'correspondances': tag_mappings(tag) if tag.source == 'FORMULAIRE' else [],
                 'source_propriete': tag.source_propriete,
-                'source_libelle': ('Formulaire · Secteurs intersectés' if tag.traitement == 'secteurs_intersectes' else 'Formulaire · Localisation du projet' if tag.traitement == 'localisation' else 'Formulaire · Date ou période') if tag.source == 'FORMULAIRE' else info.label if info else 'Information AGIDA inconnue',
+                'source_libelle': 'Saisie manuelle' if tag.source == 'MANUELLE' else ('Formulaire · Secteurs intersectés' if tag.traitement == 'secteurs_intersectes' else 'Formulaire · Localisation du projet' if tag.traitement == 'localisation' else 'Formulaire · Date ou période') if tag.source == 'FORMULAIRE' else info.label if info else 'Information AGIDA inconnue',
                 'templates': [{'id': t.pk, 'nom': t.nom} for t in templates_utilisateurs(tag.code)]})
         return JsonResponse({'tags': rows,
             'demarches': [{'id': row.pk, 'nom': row.type} for row in Demarche.objects.order_by('type','pk')],
@@ -49,7 +49,7 @@ def catalogue(request):
             {'code': code, 'nom': info.label, 'categorie': info.category, 'description': info.description}
             for code, info in AGIDA_PROPERTIES.items() if info.tag_compatible]})
     except (OperationalError, ProgrammingError):
-        return JsonResponse({'erreur': 'Catalogue inaccessible : exécuter les scripts jusqu’à 0042 puis 0099_droits_role_django.sql.'}, status=503)
+        return JsonResponse({'erreur': 'Catalogue inaccessible : exécuter les scripts jusqu’à 0044 puis 0099_droits_role_django.sql.'}, status=503)
 
 
 def correspondances_valides(raw, traitement='date_periode'):
@@ -119,7 +119,7 @@ def enregistrer(request, tag_id=None):
     except IntegrityError:
         return JsonResponse({'erreur': 'Ce nom de tag ou cette information AGIDA est deja utilise par un autre tag.'}, status=400)
     except (OperationalError, ProgrammingError):
-        return JsonResponse({'erreur': 'Catalogue inaccessible : vérifier les scripts jusqu’à 0042 et les droits 0099.'}, status=503)
+        return JsonResponse({'erreur': 'Catalogue inaccessible : vérifier les scripts jusqu’à 0044 et les droits 0099.'}, status=503)
 
 
 @login_required
@@ -139,4 +139,4 @@ def supprimer(request, tag_id):
         return JsonResponse({'ok': True})
     except (OperationalError, ProgrammingError):
         logger.exception('Suppression de tag impossible id=%s', tag_id)
-        return JsonResponse({'erreur': 'Catalogue inaccessible : vérifier les scripts jusqu’à 0042 et les droits 0099.'}, status=503)
+        return JsonResponse({'erreur': 'Catalogue inaccessible : vérifier les scripts jusqu’à 0044 et les droits 0099.'}, status=503)

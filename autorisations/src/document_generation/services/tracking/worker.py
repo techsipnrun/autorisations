@@ -75,6 +75,9 @@ class TrackingWorker:
             if current.reservation_token != row.reservation_token:
                 raise LostReservation('La réservation a changé avant confirmation.')
             current.controles = fields
+            reset = row.template_snapshot.get('reset_signatures')
+            if reset and current.template_snapshot.get('reset_signatures') == reset:
+                current.template_snapshot = {key: value for key, value in current.template_snapshot.items() if key != 'reset_signatures'}
             current.empreinte_fichier = fingerprint
             current.empreinte_sources = sources_digest(values, errors)
             current.operation_en_cours = {}
@@ -151,7 +154,12 @@ class TrackingWorker:
                         decision = recovery_decision(before, intent)
                         fields = intent['fields_after'] if decision == 'applied' else intent['fields_before']
                         self.checkpoint(row, controles=fields, operation_en_cours={}, empreinte_fichier=digest(before))
-                    plan = plan_update(before, values, row.controles)
+                    source, fields = before, row.controles
+                    if row.template_snapshot.get('reset_signatures'):
+                        from .signing import clear_signatures
+                        source, fields = clear_signatures(before, fields)
+                    plan = plan_update(source, values, fields,
+                        manual_tags=[tag for tag, source in sources.items() if source == {'origine': 'MANUELLE'}])
                     if plan.data != before:
                         work = document.emplacement
                         intent = {**storage.checkpoint(work, row.pk, before, plan.data),
@@ -194,7 +202,8 @@ class TrackingWorker:
             snapshot = template_snapshot(template, source)
             snapshot['controles'] = report.controles
             values, errors = resolve_values(row.id_dossier, snapshot['sources'])
-            plan = plan_update(source, values)
+            plan = plan_update(source, values,
+                manual_tags=[tag for tag, mapping in snapshot['sources'].items() if mapping == {'origine': 'MANUELLE'}])
             _, parts, _ = resolve_destination(template, row.id_dossier)
             work = '/'.join(parts) + '/'
             storage.ensure(work)

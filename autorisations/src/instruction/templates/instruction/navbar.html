@@ -12,7 +12,7 @@
     <link rel="icon" type="image/x-icon" href="{% static 'instruction/img/favicon.ico' %}">
 
     <!-- CSS -->
-    <link rel="stylesheet" href="{% static 'instruction/css/navbar.css' %}?v=10">
+    <link rel="stylesheet" href="{% static 'instruction/css/navbar.css' %}?v=11">
 </head>
 <body>
     <header>
@@ -83,6 +83,10 @@
                     </button>
 
                     <div class="user_menu">
+                        <a href="{% url 'profil' %}" class="logout-item">
+                            <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/></svg>
+                            Profil
+                        </a>
                         <form method="post" action="{% url 'logout' %}">
                             {% csrf_token %}
                             <button type="submit" class="logout-item">

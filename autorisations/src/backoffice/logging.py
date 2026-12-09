@@ -8,6 +8,7 @@ current_request = ContextVar('backoffice_request', default=None)
 def rubrique(request):
     path = request.path
     sections = (
+        ('/utilisateurs', 'Utilisateurs > Signatures'),
         ('/documents/templates', 'Documents > Templates'),
         ('/documents/balises', 'Documents > Balises'),
         ('/documents/tags', 'Documents > Tags'),

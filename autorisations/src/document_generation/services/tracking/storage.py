@@ -17,6 +17,10 @@ class TrackingReviewError(ValueError):
     """État ambigu : aucune écriture automatique de récupération autorisée."""
 
 
+class TrackingBusyError(TrackingReviewError):
+    """Synchronisation en cours : le client peut réessayer sans perdre sa saisie."""
+
+
 def digest(data):
     return sha256(data).hexdigest()
 

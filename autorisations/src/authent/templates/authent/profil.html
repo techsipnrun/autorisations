@@ -1,0 +1,63 @@
+{% load static %}
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mon profil · AGIDA</title>
+    <link rel="icon" href="{% static 'instruction/img/favicon.ico' %}">
+    <link rel="stylesheet" href="{% static 'authent/css/profil.css' %}?v=3">
+    <script src="{% static 'authent/js/profil.js' %}?v=2" defer></script>
+</head>
+<body>
+{% include 'navbar.html' %}
+<main class="profil">
+    <header class="profil-header"><span>Mon compte</span><h1>Profil</h1><p>{{ request.user.get_full_name|default:request.user.username }}</p></header>
+    {% for message in messages %}<p class="profil-message" role="status">{{ message }}</p>{% endfor %}
+    {% if erreur %}<p class="profil-error" role="alert">{{ erreur }}</p>{% endif %}
+    <section class="profil-card" aria-labelledby="signature-titre">
+        <h2 id="signature-titre">Ma signature</h2>
+        <p class="profil-help">Ajoutez votre signature au format PNG avec un fond transparent.</p>
+        {% if instructeur %}
+        <div class="profil-signature-layout">
+            <div class="profil-preview">
+                {% if signature_presente %}
+                <img id="signature-preview" src="{% url 'profil_signature' %}" alt="Votre signature enregistrée">
+                {% else %}
+                <img id="signature-preview" alt="Aperçu de la signature choisie" hidden>
+                {% endif %}
+                <span id="signature-empty" {% if signature_presente %}hidden{% endif %}>Aucune signature enregistrée</span>
+            </div>
+            <div class="profil-controls">
+                <form method="post" enctype="multipart/form-data" id="signature-form">
+                    {% csrf_token %}<input type="hidden" name="action" value="enregistrer">
+                    <label class="profil-label" for="signature-file">Fichier de signature</label>
+                    <input class="profil-file-input" type="file" name="signature" id="signature-file" accept="image/png,.png" required aria-describedby="signature-limites">
+                    <button class="profil-choose" type="button" id="signature-choose">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>
+                        {% if signature_presente %}Choisir une autre image{% else %}Choisir une image{% endif %}
+                    </button>
+                    <p class="profil-filename" id="signature-filename" role="status" hidden></p>
+                    <p class="profil-help" id="signature-limites">PNG · 2 Mo maximum · 2 000 × 1 000 pixels maximum</p>
+                    <p class="profil-draft" id="signature-draft" hidden>Nouvelle signature · non enregistrée</p>
+                    <div class="profil-actions" id="signature-actions" hidden>
+                        <button class="profil-button" type="submit" id="signature-save" disabled>Enregistrer</button>
+                        <button class="profil-cancel" type="button" id="signature-cancel">Annuler</button>
+                    </div>
+                </form>
+                {% if signature_presente %}
+                <form method="post" id="signature-delete">
+                    {% csrf_token %}<input type="hidden" name="action" value="supprimer">
+                    <button class="profil-delete" type="submit"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>Supprimer ma signature</button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+        {% if signature_presente %}<p class="profil-help">Mise à jour le {{ instructeur.signature_modifiee_le|date:"d/m/Y à H:i" }}. Le remplacement ne modifie pas les documents déjà signés.</p>{% endif %}
+        {% else %}
+        <p>Aucun profil instructeur n’est associé à votre compte. Contactez un administrateur pour le rattacher.</p>
+        {% endif %}
+    </section>
+</main>
+</body>
+</html>

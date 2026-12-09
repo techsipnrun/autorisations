@@ -1,0 +1,20 @@
+.profil{max-width:920px;margin:calc(80px + 2.5rem) auto 2.5rem;padding:0 1.5rem;color:#243b2b;font-family:Arial,sans-serif}
+.profil-header{margin-bottom:1.75rem}.profil-header>span{color:#68776c;font-size:.85rem}.profil-header h1{font-size:1.8rem;margin:.4rem 0}.profil-header p{margin:0;color:#68776c}
+.profil-card{background:#fff;border:1px solid #d5dfd7;border-radius:10px;padding:1.5rem;box-shadow:0 3px 14px #183a2310}
+.profil-card h2{margin:0 0 .6rem;font-size:1.2rem}.profil-help{color:#657069;font-size:.85rem;line-height:1.5}
+.profil-signature-layout{display:flex;align-items:center;gap:2rem;margin:1.5rem 0;flex-wrap:wrap}
+.profil-preview{box-sizing:border-box;display:flex;align-items:center;justify-content:center;flex:1 1 260px;min-height:180px;padding:1rem;border:1px dashed #b6c8b9;border-radius:6px;background:#fafcf9;color:#7a847c;font-size:.9rem}
+.profil-preview img{max-width:100%;width:auto;max-height:160px;object-fit:contain}.profil-preview [hidden]{display:none}
+.profil-controls{flex:1 1 270px}.profil-label{display:block;font-size:.9rem;font-weight:600;margin-bottom:.6rem}
+.profil-controls input[type=file]{font:inherit;font-size:.85rem;max-width:100%}.profil-controls input::file-selector-button{border:1px solid #b6c8b9;border-radius:5px;padding:.5rem .7rem;background:#f2f6f1;color:#294a32;margin-right:.6rem;cursor:pointer}
+.profil-button{border:1px solid #006131;border-radius:5px;padding:.55rem 1rem;background:#006131;color:white;font:inherit;cursor:pointer}.profil-button:hover{background:#084c2c}.profil-button:disabled{opacity:.5;cursor:default}
+.profil-delete{margin-top:1rem;padding:0;background:none;border:0;color:#a33c32;font:inherit;font-size:.85rem;cursor:pointer;text-decoration:underline}
+.profil-message,.profil-error{padding:.8rem 1rem;border-radius:5px}.profil-message{background:#edf5eb;color:#245a31}.profil-error{background:#fff0ec;color:#9c3025}
+@media(max-width:600px){.profil{margin:calc(80px + 1rem) auto 1rem;padding:0 .8rem}.profil-card{padding:1rem}.profil-signature-layout{gap:1rem}}
+.profil-controls{min-width:0}.profil-file-input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip-path:inset(50%)}
+.profil-choose,.profil-cancel{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;border:1px solid #b6c8b9;border-radius:6px;padding:.6rem .85rem;background:#f6f9f5;color:#294a32;font:inherit;font-size:.9rem;cursor:pointer}
+.profil-choose:hover,.profil-cancel:hover{background:#eaf1e7}.profil-file-input:focus-visible+.profil-choose{outline:2px solid #006131;outline-offset:3px}
+.profil-controls .profil-help{margin:.65rem 0}.profil-filename{font-size:.85rem;color:#354b3c;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:.7rem 0 0;max-width:320px}
+.profil-draft{font-size:.8rem;color:#8b6116;margin:.7rem 0}.profil-actions{display:flex;align-items:center;gap:.6rem;margin-top:.85rem}.profil-actions[hidden]{display:none}
+.profil-cancel{background:white;border-color:#d5dfd7}.profil-controls #signature-delete{margin-top:1.2rem;padding-top:1rem;border-top:1px solid #e6ece5}
+.profil-delete{display:inline-flex;align-items:center;gap:.4rem;margin:0;padding:.3rem 0;text-decoration:none}.profil-delete:hover{color:#7b211b;text-decoration:underline}

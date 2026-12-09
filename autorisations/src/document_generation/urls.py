@@ -3,6 +3,8 @@ from . import views, history_views, number_views, tracking_views
 
 app_name = "document_generation"
 urlpatterns = [
+    path('dossier/<int:num_dossier>/fiche-suivi/signer/', tracking_views.sign_tracking, name='sign_tracking'),
+    path('dossier/<int:num_dossier>/fiche-suivi/edition/', tracking_views.edit_controls, name='edit_tracking_controls'),
     path('dossier/<int:num_dossier>/fiche-suivi/recreer/', tracking_views.recreate_docx, name='recreate_tracking_docx'),
     path('dossier/<int:num_dossier>/fiche-suivi/actualisation/', tracking_views.check_refresh, name='check_tracking_refresh'),
     path('dossier/<int:num_dossier>/fiche-suivi/remplacer/', tracking_views.replace_pdf, name='replace_tracking_pdf'),

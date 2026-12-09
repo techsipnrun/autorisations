@@ -143,7 +143,7 @@ AGIDA_PROPERTIES = {
     ),
     'dossier.valide_avant_signature': AgidaProperty(
         'Le dossier a été validé (Oui ou vide)',
-        'Oui si la validation avant signature a été effectuée dans le parcours courant et si le dossier est à une étape ultérieure (relecture qualité, signature, transmission, publication ou archivage). Vide sinon, notamment après un retour en instruction ou une nouvelle demande de validation. Une validation avant demande d’avis ne suffit pas. Ne renvoie jamais Non. À utiliser avec le type Oui / Non.',
+        'Oui lorsque l’étape actuelle est au-delà de En instruction, archivage inclus. Vide en réception, pré-instruction, attente de compléments ou instruction. Ne renvoie jamais Non.',
         'Dossier', dossier_valide_avant_signature,
     ),
     'beneficiaire.identite': AgidaProperty(
@@ -183,7 +183,7 @@ AGIDA_PROPERTIES = {
     ),
     'dossier.valideur': AgidaProperty(
         'Valideur',
-        'Prénom NOM du valideur actuellement affecté au dossier. Si plusieurs valideurs sont affectés, leurs noms sont séparés par des virgules. Vide sans identité renseignée.',
+        'Prénom NOM du valideur affecté. Pour un passage direct à la signature sans validation du cycle courant, utilise l’instructeur ayant effectué ce passage. Vide sans identité.',
         'Dossier', lambda s: noms_instructeurs(s, valideur=True),
     ),
     'date.dernier_avis_cs': AgidaProperty(

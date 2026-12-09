@@ -12,14 +12,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const node = (tag, text) => {const result=document.createElement(tag);result.textContent=text;return result;};
     function describe() {
         const dates=form.elements.source.value==='FORMULAIRE';
-        panel.querySelector('[data-tag-agida]').hidden=dates;
-        form.elements.source_propriete.disabled=dates;
+        const agida=form.elements.source.value==='AGIDA';
+        panel.querySelector('[data-tag-agida]').hidden=!agida;
+        form.elements.source_propriete.disabled=!agida;
+        panel.querySelector('[data-tag-manual]').hidden=form.elements.source.value!=='MANUELLE';
         panel.querySelector('[data-tag-form-information]').hidden=!dates;
         form.elements.traitement.disabled=!dates;
         const active=dates && ['date_periode','localisation','secteurs_intersectes'].includes(form.elements.traitement.value);
         const fieldset=panel.querySelector('[data-tag-form-dates]');fieldset.hidden=!active;fieldset.disabled=!active;
         const description=panel.querySelector('[data-tag-description]');
-        description.textContent=dates ? (active ? (form.elements.traitement.value==='secteurs_intersectes' ? sectorsDescription : form.elements.traitement.value==='localisation' ? locationDescription : dateDescription) : '') : properties.find(p=>p.code===form.elements.source_propriete.value)?.description || '';
+        description.textContent=dates ? (active ? (form.elements.traitement.value==='secteurs_intersectes' ? sectorsDescription : form.elements.traitement.value==='localisation' ? locationDescription : dateDescription) : '') : agida ? properties.find(p=>p.code===form.elements.source_propriete.value)?.description || '' : '';
         description.hidden=!description.textContent;
         const help=panel.querySelector('[data-tag-help]');help.hidden=description.hidden;
         const information=panel.querySelector(dates ? '[data-tag-form-information]' : '[data-tag-agida]');
@@ -239,7 +241,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const type=panel.querySelector('[data-tags-type]').value;
         for(const row of rows.filter(r=>(!type || (r.source || 'AGIDA')===type) && `${r.code} ${r.libelle} ${r.source_libelle}`.toLocaleLowerCase().includes(search))) {
             const card=node('a','');card.className='bo-documents-card';card.href=`#documents/tags/${row.id}`;
-            card.append(node('strong',row.libelle),node('code',row.code),node('span',row.source_libelle),node('small',`${row.templates.length} modèle(s)`));list.append(card);
+            card.append(node('strong',row.libelle),node('code',row.code));
+            if((row.source || 'AGIDA')!=='AGIDA')card.append(node('span',row.source_libelle));
+            card.append(node('small',`${row.templates.length} modèle(s)`));list.append(card);
         }
         if(!list.children.length) list.append(node('p','Aucun tag à afficher.'));
     }

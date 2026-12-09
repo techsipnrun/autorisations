@@ -1,0 +1,36 @@
+<section class="back-office-panel bo-users" data-panel="utilisateurs" hidden data-url="{% url 'back_office_utilisateurs' %}">
+    <h1>Utilisateurs</h1>
+    <p class="bo-users-intro">Gérez les signatures personnelles des instructeurs et valideurs.</p>
+    <p data-users-status role="status" aria-live="polite"></p>
+    <div class="bo-users-layout">
+        <div class="bo-users-directory">
+            <label for="bo-users-search">Rechercher un utilisateur</label>
+            <input id="bo-users-search" type="search" placeholder="Nom, prénom ou adresse mail…">
+            <label for="bo-users-filter" class="bo-users-filter-label">Signature</label>
+            <select id="bo-users-filter"><option value="">Tous les utilisateurs</option><option value="oui">Avec signature</option><option value="non">Sans signature</option></select>
+            <p data-users-count class="bo-users-count"></p>
+            <div data-users-list class="bo-users-list"></div>
+        </div>
+        <section class="bo-users-detail" aria-label="Signature de l’utilisateur">
+            <p data-users-empty class="bo-users-empty">Sélectionnez un utilisateur pour gérer sa signature.</p>
+            <div data-users-editor hidden>
+                <h2 data-user-name></h2><p data-user-email class="bo-users-email"></p>
+                <span data-user-badge class="bo-users-badge"></span>
+                <div class="bo-users-preview"><img data-user-image alt="Signature de l’utilisateur" hidden><span data-user-no-image>Aucune signature enregistrée</span></div>
+                <form data-user-form enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <input type="file" name="signature" accept="image/png,.png" class="bo-users-file" id="bo-user-signature" aria-describedby="bo-users-limits">
+                    <button type="button" data-user-choose class="bo-users-button bo-users-secondary">Choisir une image</button>
+                    <p id="bo-users-limits" class="bo-users-help">PNG transparent · 2 Mo maximum · 2 000 × 1 000 pixels</p>
+                    <p data-user-filename class="bo-users-filename" hidden></p>
+                    <div data-user-actions class="bo-users-actions" hidden>
+                        <button type="submit" class="bo-users-button">Enregistrer</button>
+                        <button type="button" data-user-cancel class="bo-users-button bo-users-secondary">Annuler</button>
+                    </div>
+                </form>
+                <div class="bo-users-footer"><span data-user-date></span><button type="button" data-user-delete class="bo-users-delete" hidden>Supprimer la signature</button></div>
+                <p class="bo-users-help">Les documents déjà signés conservent leur signature.</p>
+            </div>
+        </section>
+    </div>
+</section>

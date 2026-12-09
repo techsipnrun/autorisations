@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Back Office — AGiDA</title>
     <link rel="icon" type="image/x-icon" href="{% static 'instruction/img/favicon.ico' %}">
-    <link rel="stylesheet" href="{% static 'backoffice/css/back_office.css' %}?v=41">
+    <link rel="stylesheet" href="{% static 'backoffice/css/back_office.css' %}?v=42">
     <script src="{% static 'backoffice/js/back_office_types_actes.js' %}?v=8" defer></script>
     <link rel="stylesheet" href="{% static 'backoffice/css/act_filename.css' %}?v=3">
     <link rel="stylesheet" href="{% static 'backoffice/css/back_office_actions.css' %}?v=8">
@@ -26,7 +26,9 @@
     <script src="https://unpkg.com/leaflet.browser.print/dist/leaflet.browser.print.min.js" defer></script>
     <script src="{% static 'instruction/js/cartographie.js' %}?v=5" defer></script>
     <script src="{% static 'backoffice/js/back_office_cartographie.js' %}?v=13" defer></script>
-{% if generation_documents_dev %}<link rel="stylesheet" href="{% static 'backoffice/css/back_office_documents.css' %}?v=46"><script src="{% static 'backoffice/js/back_office_documents.js' %}?v=36" defer></script>{% endif %}
+{% if generation_documents_dev %}<link rel="stylesheet" href="{% static 'backoffice/css/back_office_documents.css' %}?v=46"><script src="{% static 'backoffice/js/back_office_documents.js' %}?v=38" defer></script>{% endif %}
+<link rel="stylesheet" href="{% static 'backoffice/css/back_office_utilisateurs.css' %}?v=1">
+<script src="{% static 'backoffice/js/back_office_utilisateurs.js' %}?v=1" defer></script>
 </head>
 <body>
     <div class="back-office-layout">
@@ -38,6 +40,7 @@
 
             <p class="back-office-nav-title">Administration</p>
             <nav class="back-office-nav" aria-label="Rubriques du Back Office">
+                <button type="button" class="back-office-nav-item" data-section="utilisateurs"><span class="back-office-nav-dot"></span>Utilisateurs</button>
                 <button type="button" class="back-office-nav-item is-active" data-section="services-externes">
                     <span class="back-office-nav-dot"></span>Services externes
                 </button>
@@ -447,9 +450,10 @@
                 {% include "backoffice/back_office_documents.html" %}
                 {% include "backoffice/back_office_balises.html" %}
                 {% include "backoffice/back_office_tags.html" %}
-                <script src="{% static 'backoffice/js/back_office_tags.js' %}?v=15" defer></script>
+                <script src="{% static 'backoffice/js/back_office_tags.js' %}?v=17" defer></script>
                 <script src="{% static 'backoffice/js/back_office_balises.js' %}?v=22" defer></script>
             {% endif %}
+            {% include "backoffice/back_office_utilisateurs.html" %}
         </main>
     </div>
 

@@ -1752,8 +1752,26 @@ body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   padding-right: 0.15rem;
   scrollbar-width: thin;
+}
+
+@media (min-width: 761px) {
+  .back-office-nav {
+    display: flex;
+    flex-direction: column;
+  }
+  .back-office-nav > *,
+  .back-office-brand,
+  .back-office-nav-title {
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .back-office-nav-group {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
 }
 
 .back-office-return {

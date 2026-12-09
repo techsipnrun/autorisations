@@ -294,6 +294,22 @@ body:has(#dn-api-unavailable-warning:not([hidden])) .breadcrumb {
   color: black;
   font-size: 1rem;
   border:none;
+  width: 100%;
+  box-sizing: border-box;
+  background: transparent;
+  text-align: left;
+}
+
+.user_menu form {
+  margin: 0;
+  width: 100%;
+}
+
+.user_menu .logout-item .icon {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  object-fit: contain;
 }
 
 .logout-item:hover {

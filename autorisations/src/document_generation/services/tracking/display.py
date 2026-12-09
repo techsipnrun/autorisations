@@ -1,4 +1,4 @@
-"""Consultation de la fiche depuis l'instruction, sans accès réseau au Word."""
+"""Consultation de la fiche et lecture des signatures presentes dans le Word."""
 import logging
 import ntpath
 
@@ -35,8 +35,23 @@ def tracking_context(dossier, user=None):
         path = ntpath.join(dev_nas_root(), *_relative(document.emplacement), *_relative(document.titre))
         from document_generation.services.tracking.cycle import can_replace_signed
         from document_generation.services.tracking.visit import active_docx
+        from .signing import signature_context, picture_signature_roles
+        from autorisations.models.models_generation import DocumentTag
+        controls = [entry for entry in fiche.template_snapshot.get('controles', []) if entry.get('type') != 'IMAGE']
+        labels = dict(DocumentTag.objects.filter(code__in=[entry['tag'] for entry in controls]).values_list('code', 'libelle'))
+        preview_controls = [{'key': entry['partie'] + '#' + entry['id'], 'label': labels.get(entry['tag']) or entry['tag']}
+                            for entry in controls if entry.get('partie') and entry.get('id')]
+        signatures = []
+        if active_docx(fiche) and fiche.etat_cycle == 'actif':
+            present_roles = set()
+            try:
+                from .storage import TrackingStorage
+                present_roles = picture_signature_roles(TrackingStorage().read(document.emplacement.rstrip('/') + '/' + document.titre))
+            except (OSError, ValueError):
+                logger.warning('Lecture des signatures Word indisponible dossier=%s', dossier.pk)
+            signatures = signature_context(fiche, user, present_roles)
         return {'fiche_suivi_info': {'chemin': path, 'nom': document.titre, 'emplacement': document.emplacement.rstrip('/'),
-                                   'icone': icon, 'peut_remplacer': can_replace_signed(fiche, user),
+                                   'icone': icon, 'peut_remplacer': can_replace_signed(fiche, user), 'signatures': signatures, 'controles_apercu': preview_controls,
                                    'actualisable': active_docx(fiche) and not fiche.id_dossier.id_etape_dossier.est_archivage}}
     except (DatabaseError, ValueError, DocumentOutputError):
         logger.exception('Consultation fiche indisponible dossier=%s', dossier.pk)

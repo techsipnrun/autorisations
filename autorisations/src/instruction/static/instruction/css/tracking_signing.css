@@ -1,0 +1,3 @@
+.fiche-suivi-signatures{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin-top:.35rem}
+.fiche-suivi-signatures form{margin:0}.fiche-suivi-signer{display:inline-flex;align-items:center;padding:.3rem .6rem;border:1px solid #a9bea9;border-radius:5px;color:#245a31;background:#f4f8f1;font:inherit;font-size:.8rem;cursor:pointer;transform:none!important}
+.fiche-suivi-signer:hover{background:#e8f1e2}.fiche-suivi-signer:disabled{opacity:.5;cursor:default}.fiche-suivi-signature-faite{color:#38633e;font-size:.8rem}.fiche-suivi-signatures [role=status]{font-size:.8rem;color:#785126}

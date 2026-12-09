@@ -101,7 +101,7 @@ class TrackingCycleTests(SimpleTestCase):
     def test_signed_pdf_shown_for_archive_but_unsigned_docx_hidden(self):
         from document_generation.services import tracking_display as display
         document = SimpleNamespace(emplacement='Dossier/', titre='fiche.pdf')
-        fiche = SimpleNamespace(etat_cycle='signe', id_document_signe_id=2, id_document_signe=document,
+        fiche = SimpleNamespace(etat_cycle='signe', id_document_signe_id=2, id_document_signe=document, template_snapshot={},
             id_dossier=SimpleNamespace(id_etape_dossier=SimpleNamespace(est_archivage=True)))
         with patch.object(display, 'enabled', return_value=True), \
              patch.object(display.transaction, 'atomic', side_effect=lambda: nullcontext()), \

@@ -5,7 +5,7 @@ from document_generation.services.templates.analyzer import AnalysisReport
 from document_generation.services.sources.catalogue_sources import AGIDA_PROPERTIES
 from document_generation.services.templates.template_path import read_template_bytes, TemplatePathError
 from document_generation.services.tracking.configuration import source_type
-from document_generation.services.tracking.sdt import read_package, NS, q, TAG, DATE_FORMATS, TrackingSdtError, unsupported_content
+from document_generation.services.tracking.sdt import read_package, NS, q, TAG, DATE_FORMATS, TrackingSdtError, unsupported_content, SIGNATURE_TAGS, SIGNATURE_DATE_TAGS, is_group_control
 
 
 @dataclass
@@ -28,6 +28,8 @@ def analyze_tracking(template, data=None, *, sources=None):
             identities = tree.xpath('//w:sdt/w:sdtPr/w:id/@w:val', namespaces=NS)
             for control in controls:
                 props = control.find('w:sdtPr', NS)
+                if is_group_control(control, props):
+                    continue
                 def value(name):
                     node = props.find(f'w:{name}', NS) if props is not None else None
                     return node.get(q('val'), '') if node is not None else ''
@@ -35,6 +37,8 @@ def analyze_tracking(template, data=None, *, sources=None):
                 date = props.find('w:date', NS) if props is not None else None
                 choices = props.xpath('./w:comboBox/w:listItem/@w:displayText | ./w:dropDownList/w:listItem/@w:displayText', namespaces=NS) if props is not None else []
                 kind = 'DATE' if date is not None else 'BOOLEAN' if choices and {c.casefold() for c in choices} == {'oui', 'non'} else 'TEXT'
+                if props is not None and props.find('w:picture', NS) is not None:
+                    kind = 'IMAGE'
                 occurrence = {'partie': part, 'id': identity, 'tag': tag, 'type': kind, 'verrou': lock}
                 report.controles.append(occurrence)
                 if not TAG.fullmatch(tag):
@@ -54,7 +58,22 @@ def analyze_tracking(template, data=None, *, sources=None):
                         entry['erreurs'].append('Choisissez un format de date Word dd/MM/yy ou dd/MM/yyyy.')
                 mappings = template.sources_suivi if sources is None else sources
                 source = mappings.get(tag) if isinstance(mappings, dict) else None
+                if tag in SIGNATURE_TAGS | SIGNATURE_DATE_TAGS:
+                    if source != {'origine': 'MANUELLE'}:
+                        entry['erreurs'].append('Dans le catalogue des tags, choisissez Saisie manuelle.')
+                        entry['statut'] = 'INCONNUE'
+                    if tag in SIGNATURE_TAGS and kind != 'IMAGE':
+                        entry['erreurs'].append('La signature nécessite un contrôle de contenu Image Word.')
+                    if tag in SIGNATURE_DATE_TAGS and kind not in ('DATE', 'TEXT'):
+                        entry['erreurs'].append('La date de signature nécessite un contrôle Texte ou Date Word.')
+                    if source != {'origine': 'MANUELLE'}:
+                        continue
                 entry['source_propriete'] = 'formulaire.' + source.get('traitement', '') if isinstance(source, dict) else source
+                if source == {'origine': 'MANUELLE'}:
+                    entry['source_propriete'] = None
+                    entry['origine'] = 'MANUELLE'
+                    entry['source_libelle'] = 'Saisie manuelle'
+                    continue
                 if isinstance(source, dict):
                     entry['origine'] = 'FORMULAIRE'
                     from document_generation.services.sources.form_sources import validate_mapping

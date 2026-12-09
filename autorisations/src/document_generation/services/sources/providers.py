@@ -112,6 +112,26 @@ def dossier_emplacement(source):
 
 
 def noms_instructeurs(source, valideur=False):
+    if valideur and dossier_valide_avant_signature(source):
+        history = DossierAction.objects.filter(id_dossier=source.dossier,
+            id_action__action__in=['Validé avant signature', 'Prêt à la signature',
+                'Passage en instruction', 'Repassage en instruction', 'Envoyé pour validation']
+        ).select_related('id_instructeur__id_agent_autorisations', 'id_action').order_by('-date', '-pk')
+        signature = None
+        for action in history:
+            if action.id_action.action == 'Prêt à la signature':
+                if signature is None:
+                    signature = action
+            elif action.id_action.action == 'Validé avant signature':
+                signature = None
+                break
+            else:
+                break
+        if signature is not None:
+            agent = signature.id_instructeur.id_agent_autorisations
+            if agent:
+                prenom, nom = texte_normalise(agent.prenom), texte_normalise(agent.nom)
+                return ' '.join(part for part in (prenom, nom.upper() if nom else None) if part) or None
     model = DossierValideur if valideur else DossierInstructeur
     relations = model.objects.filter(id_dossier=source.dossier).select_related(
         'id_instructeur__id_agent_autorisations').order_by('id_instructeur_id', 'pk')
@@ -133,24 +153,14 @@ def derniere_validation(source):
 
 
 def dossier_valide_avant_signature(source):
-    """Validation effective du parcours courant : True ou None, jamais False."""
+    """Oui au-dela de l'instruction, vide dans les etapes precedentes."""
     etape = source.dossier.id_etape_dossier
-    apres_validation = {
-        'En relecture qualité', 'En attente de signature',
-        'Acte à envoyer', 'À publier au RAA',
+    apres_instruction = {
+        "À valider avant demande d'avis", "En attente réponse d'avis", "Avis à envoyer",
+        "À valider avant signature", "En relecture qualité", "En attente de signature",
+        "Acte à envoyer", "À publier au RAA",
     }
-    if etape is None or (etape.etape not in apres_validation and not etape.est_archivage):
-        return None
-    # Un retour en instruction ou une nouvelle demande de validation invalide
-    # une validation anterieure, meme si une etape ulterieure est ensuite sautee.
-    derniere_action = DossierAction.objects.filter(
-        id_dossier=source.dossier,
-        id_action__action__in=[
-            'Validé avant signature', 'Passage en instruction',
-            'Repassage en instruction', 'Envoyé pour validation',
-        ],
-    ).order_by('-date', '-pk').values_list('id_action__action', flat=True).first()
-    return True if derniere_action == 'Validé avant signature' else None
+    return True if etape and (etape.etape in apres_instruction or etape.est_archivage) else None
 
 
 def dernier_envoi_cs(source):

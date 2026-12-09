@@ -35,8 +35,8 @@
     <script src="{% static 'instruction/js/copie_chemin.js' %}"></script>
 
     <!-- Pour le menu déroulant des étapes -->
-    <script src="{% static 'instruction/js/dossier_commun.js' %}?v=9"></script>
-    <script src="{% static 'instruction/js/document_hover_preview.js' %}?v=17" data-jszip-url="{% static 'document_generation/vendor/jszip-3.10.2.min.js' %}" data-docx-url="{% static 'document_generation/vendor/docx-preview-0.4.1.min.js' %}"></script>
+    <script src="{% static 'instruction/js/dossier_commun.js' %}?v=20"></script>
+    <script src="{% static 'instruction/js/document_hover_preview.js' %}?v=45" data-jszip-url="{% static 'document_generation/vendor/jszip-3.10.2.min.js' %}" data-docx-url="{% static 'document_generation/vendor/docx-preview-0.4.1.min.js' %}"></script>
 
     <!-- Partager par mail -->
     <script src="{% static 'instruction/js/partage_mails.js' %}"></script>
@@ -44,6 +44,8 @@
     <!-- Mail de relance -->
     <script src="{% static 'instruction/js/mail_relance.js' %}"></script>
 
+<link rel="stylesheet" href="{% static 'instruction/css/tracking_signing.css' %}?v=1">
+    <script src="{% static 'instruction/js/tracking_signing.js' %}?v=4" defer></script>
 </head>
 <body>
     {% include 'navbar.html' %}

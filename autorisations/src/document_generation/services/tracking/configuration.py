@@ -33,6 +33,8 @@ def validate_sources(sources):
         if not isinstance(tag, str) or not re.fullmatch(r'[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*', tag):
             raise ValidationError({'sources_suivi': f'Tag Word invalide : {tag}.'})
         if isinstance(code, dict):
+            if code == {'origine': 'MANUELLE'}:
+                continue
             from document_generation.services.sources.form_sources import validate_mapping
             validate_mapping(code)
             continue
@@ -58,6 +60,8 @@ def resolve_values(dossier, sources):
     source = ResolutionSource(dossier)
     values, errors = {}, {}
     for tag, code in sources.items():
+        if code == {'origine': 'MANUELLE'}:
+            continue  # Aucun calcul ni injection pour les contrôles réservés à l'agent.
         try:
             if isinstance(code, dict):
                 from document_generation.services.sources.form_sources import resolve_value

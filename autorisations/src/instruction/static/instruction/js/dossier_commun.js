@@ -21,6 +21,12 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             if (!response.ok || response.redirected) { stopped = true; return; }
             const state = await response.json();
+            if(fiche.dataset.signing) return;
+            // Une actualisation du bloc ne doit jamais effacer les saisies de l'éditeur.
+            if ([...fiche.querySelectorAll('.document-avec-apercu')].some(item=>item.trackingEditor?.editing)) return;
+            if(state.availability==='available'){
+                const status=fiche.querySelector('[data-tracking-sign-status]');if(status)status.textContent='';
+            }
             if (state.html && (!pending || !state.pending) && (pending || availability!==state.availability)) {
                 const host = document.createElement('div');
                 host.innerHTML = state.html;

@@ -12,6 +12,8 @@ W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
 NS = {'w': W}
 TAG = re.compile(r'^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*$')
 DATE_FORMATS = {'dd/MM/yy': '%d/%m/%y', 'dd/MM/yyyy': '%d/%m/%Y'}
+SIGNATURE_TAGS = {'signature.instructeur', 'signature.valideur'}
+SIGNATURE_DATE_TAGS = {'date.signature_instructeur', 'date.signature_valideur'}
 
 
 class TrackingSdtError(ValueError):
@@ -81,10 +83,24 @@ def normal_date(text, properties):
     return parsed.isoformat()
 
 
+def is_group_control(control, properties=None):
+    properties = control.find('w:sdtPr', NS) if properties is None else properties
+    return (properties is not None and properties.find('w:group', NS) is not None
+            and properties.find('w:dataBinding', NS) is None
+            and control.find('w:sdtContent', NS) is not None)
+
+
 def unsupported_content(control, properties):
     content = control.find('w:sdtContent', NS)
-    if content is None or control.xpath('ancestor::w:sdt', namespaces=NS):
+    if content is None or any(not is_group_control(parent)
+                              for parent in control.xpath('ancestor::w:sdt', namespaces=NS)):
         return True
+    tag = properties.find('w:tag', NS)
+    if tag is not None and tag.get(q('val')) in SIGNATURE_TAGS:
+        # Images reservees aux signatures ; aucune saisie textuelle sur ces controles.
+        return (properties.find('w:picture', NS) is None
+                or properties.find('w:dataBinding', NS) is not None
+                or len(content.findall('.//w:drawing', NS)) != 1)
     allowed = {'sdtContent', 'tc', 'tcPr', 'p', 'pPr', 'r', 'rPr', 't', 'br', 'cr', 'tab',
                'proofErr', 'bookmarkStart', 'bookmarkEnd'}
     if len(content.findall('.//w:p', NS)) > 1 or len(content.findall('.//w:tc', NS)) > 1:
@@ -117,7 +133,7 @@ def black_text(control):
     return changed
 
 
-def write_text(control, value):
+def write_text(control, value, *, force_black=True):
     content = control.find('w:sdtContent', NS)
     texts = content.findall('.//w:t', NS)
     if texts:
@@ -137,7 +153,8 @@ def write_text(control, value):
                 node.set('{http://www.w3.org/XML/1998/namespace}space', 'preserve')
             anchor.addnext(node)
             anchor = node
-        black_text(control)
+        if force_black:
+            black_text(control)
     else:
         if control.getparent().tag == q('p'):
             run = etree.SubElement(content, q('r'))
@@ -150,7 +167,7 @@ def write_text(control, value):
                 paragraph = etree.SubElement(container, q('p'))
             run = etree.SubElement(paragraph, q('r'))
         etree.SubElement(run, q('t')).text = value
-        write_text(control, value)
+        write_text(control, value, force_black=force_black)
 
 
 def placeholder_label(archive, properties, previous, date_control):
@@ -173,7 +190,7 @@ def placeholder_label(archive, properties, previous, date_control):
     return 'Cliquez ou appuyez ici pour entrer du texte.'
 
 
-def plan_update(data, values, fields=None):
+def plan_update(data, values, fields=None, *, manual_tags=()):
     """values contient uniquement les sources résolues sans erreur, jamais leurs erreurs converties en vide."""
     state = deepcopy(fields or {})
     events, seen, modified = [], set(), set()
@@ -185,6 +202,8 @@ def plan_update(data, values, fields=None):
             ids = [node.get(q('val')) for node in ids if node is not None]
             for control in controls:
                 properties = control.find('w:sdtPr', NS)
+                if is_group_control(control, properties):
+                    continue  # Enveloppe Word conservee, jamais alimentee comme un tag.
                 tag_node = properties.find('w:tag', NS) if properties is not None else None
                 id_node = properties.find('w:id', NS) if properties is not None else None
                 tag = tag_node.get(q('val'), '') if tag_node is not None else ''
@@ -198,6 +217,13 @@ def plan_update(data, values, fields=None):
                 previous = state.get(key)
                 if previous and previous['tag'] != tag:
                     events.append({**event, 'status': 'renamed_control'})
+                    continue
+                if tag in manual_tags:
+                    if unsupported_content(control, properties):
+                        events.append({**event, 'status': 'unsupported_content'})
+                        continue
+                    state[key] = {**(previous or {}), 'tag': tag, 'manual': True}
+                    events.append({**event, 'status': 'manual_preserved'})
                     continue
                 if tag not in values:
                     events.append({**event, 'status': 'source_unavailable'})

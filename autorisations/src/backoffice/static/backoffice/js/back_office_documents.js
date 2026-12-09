@@ -248,8 +248,15 @@ document.addEventListener('DOMContentLoaded', () => {
         if (data.erreurs.length) {
             const erreurs = element('ul', '');
             erreurs.className = 'bo-documents-errors';
-            for (const erreur of data.erreurs) erreurs.append(element('li', erreur));
-            rapport.append(erreurs);
+            const globalErrors=data.moteur==='sdt'
+                ? data.erreurs.filter(error=>!data.balises.some(tag=>error.startsWith(`${tag.code} :`)))
+                : data.erreurs;
+            for (const erreur of globalErrors) erreurs.append(element('li', erreur));
+            if(globalErrors.length)rapport.append(erreurs);
+            if(data.moteur==='sdt'){
+                const count=data.balises.filter(tag=>tag.erreurs?.length).length;
+                if(count)rapport.append(element('p',`${count} tag${count>1?'s':''} à corriger. Détails dans le tableau ci-dessous.`));
+            }
         }
         const table = element('table', '');
         table.className = 'bo-documents-table';
@@ -264,7 +271,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const classement = element('td', '');
             if(data.moteur==='sdt') {
                 const errors=balise.erreurs || [];
-                classement.append(badge(balise.source_propriete ? (balise.origine==='FORMULAIRE' ? 'CONNUE FORMULAIRE' : 'CONNUE AGIDA') : 'À configurer', errors.length ? 'is-error' : 'is-success'));
+                classement.append(badge(balise.origine==='MANUELLE' ? 'SAISIE MANUELLE' : balise.source_propriete ? (balise.origine==='FORMULAIRE' ? 'CONNUE FORMULAIRE' : 'CONNUE AGIDA') : 'À configurer', errors.length ? 'is-error' : 'is-success'));
                 classement.append(element('small',balise.source_libelle || 'Information AGIDA non sélectionnée'));
                 classement.append(element('small',`${balise.occurrences?.length || 0} occurrence(s)`));
                 const configure=element('a','→ Configurer ce tag');

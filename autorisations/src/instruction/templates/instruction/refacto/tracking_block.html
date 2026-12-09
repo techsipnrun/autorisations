@@ -1,7 +1,8 @@
-{% load static %}
+{% load static group_tags %}
                 {% if fiche_suivi_info %}
-                    <div class="groupe-instructeur-info fiche-suivi-info" data-tracking-refresh-url="{% url 'document_generation:check_tracking_refresh' num_dossier=dossier.numero %}">
+                    <div class="groupe-instructeur-info fiche-suivi-info" data-tracking-can-edit="{{ request.user|est_concerné_par_le_dossier:dossier|yesno:'true,false' }}" data-tracking-loading-url="{% static 'document_generation/img/loading.gif' %}" data-tracking-sign-url="{% url 'document_generation:sign_tracking' num_dossier=dossier.numero %}" data-tracking-signature-roles="{% for signature in fiche_suivi_info.signatures %}{% if signature.peut_signer %}{{ signature.role }} {% endif %}{% endfor %}" data-tracking-edit-url="{% url 'document_generation:edit_tracking_controls' num_dossier=dossier.numero %}" data-tracking-refresh-url="{% url 'document_generation:check_tracking_refresh' num_dossier=dossier.numero %}">
                         <h3>Fiche de suivi</h3>
+                        {{ fiche_suivi_info.controles_apercu|json_script:"tracking-preview-labels" }}
                         {% if fiche_suivi_availability == 'missing' or fiche_suivi_availability == 'unavailable' %}
                         <p class="fiche-suivi-alerte" role="status">{% if fiche_suivi_availability == 'missing' %}Fichier introuvable{% else %}Fichier temporairement inaccessible : NAS indisponible ou accès refusé.{% endif %}</p>
                         {% if fiche_suivi_can_recreate %}<form data-tracking-recreate method="post" action="{% url 'document_generation:recreate_tracking_docx' num_dossier=dossier.numero %}">{% csrf_token %}<button type="submit" class="fiche-suivi-recreer"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M20 7v5h-5M4 17v-5h5M6.1 7a7 7 0 0 1 11.5-1L20 9M4 15l2.4 3A7 7 0 0 0 17.9 17"/></svg><span>Recréer la fiche</span></button></form>{% endif %}
@@ -10,6 +11,17 @@
                             <img src="{% static fiche_suivi_info.icone %}" alt="" width="20" height="20">
                             {% include 'instruction/refacto/file_hover_preview.html' with fichier_emplacement=fiche_suivi_info.emplacement fichier_titre=fiche_suivi_info.nom download_icon_only=True preview_first=True tracking_replace=fiche_suivi_info.peut_remplacer copy_path=fiche_suivi_info.chemin %}
                         </div>
+                        {% if fiche_suivi_info.signatures %}
+                        <div class="fiche-suivi-signatures">
+                            {% csrf_token %}
+                            {% for signature in fiche_suivi_info.signatures %}
+                                {% if signature.signe %}
+                                    <span class="fiche-suivi-signature-faite">✓ Signature {{ signature.label }} : {{ signature.nom }}</span>
+                                {% endif %}
+                            {% endfor %}
+                            <span data-tracking-sign-status role="status"></span>
+                        </div>
+                        {% endif %}
                         {% endif %}
                         {% if fiche_suivi_info.peut_remplacer %}
                             <form id="fiche-suivi-remplacement" class="fiche-suivi-remplacement-form" method="post" enctype="multipart/form-data" action="{% url 'document_generation:replace_tracking_pdf' num_dossier=dossier.numero %}" hidden>

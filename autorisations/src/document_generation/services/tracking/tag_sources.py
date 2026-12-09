@@ -3,6 +3,8 @@ from autorisations.models.models_generation import DocumentTag
 
 
 def tag_source(tag):
+    if tag.source == 'MANUELLE':
+        return {'origine': 'MANUELLE'}
     if tag.source == 'AGIDA':
         return tag.source_propriete
     return {'origine': 'FORMULAIRE', 'traitement': tag.traitement, 'correspondances': tag_mappings(tag)}

@@ -16,6 +16,74 @@ logger = logging.getLogger(__name__)
 
 
 @login_required
+@require_POST
+def sign_tracking(request, num_dossier):
+    if not enabled():
+        raise Http404
+    from .views import _dossier_context
+    from .services.tracking.signing import sign_document, signer_for
+    from .services.tracking.storage import TrackingReviewError
+    dossier = _dossier_context(request, num_dossier)
+    fiche = get_object_or_404(FicheSuivi, id_dossier=dossier)
+    signer_for(dossier, request.user, request.POST.get('role'))
+    try:
+        result = sign_document(fiche.pk, request.user, request.POST.get('role'))
+    except PermissionDenied:
+        raise
+    except TrackingReviewError as exc:
+        return JsonResponse({'error': str(exc)}, status=409)
+    except Exception as exc:
+        locked = getattr(exc, 'ntstatus', None) == 0xC0000043
+        if not locked:
+            logger.exception('Signature de fiche impossible dossier=%s', num_dossier)
+        return JsonResponse({'error': 'Fermez la fiche dans Word, puis réessayez de signer.' if locked else
+            'Signature non confirmée. Réessayez après la reprise de la fiche ; aucune écriture forcée sur le NAS.'}, status=423 if locked else 503)
+    logger.info('Fiche signée dossier=%s rôle=%s user=%s', num_dossier, request.POST.get('role'), request.user.pk)
+    response = JsonResponse(result)
+    response['Cache-Control'] = 'private, no-store'
+    return response
+
+
+@login_required
+@require_POST
+def edit_controls(request, num_dossier):
+    if not enabled():
+        raise Http404
+    import json
+    from .views import _dossier_context
+    from .services.tracking.editing import edit_document
+    from .services.tracking.storage import TrackingReviewError, TrackingBusyError
+    dossier = _dossier_context(request, num_dossier)
+    fiche = get_object_or_404(FicheSuivi, id_dossier=dossier)
+    try:
+        if len(request.body) > 1024 * 1024:
+            raise TrackingReviewError('Saisie trop volumineuse.')
+        payload = json.loads(request.body)
+        if not isinstance(payload, dict) or payload.get('action') not in ('open', 'save'):
+            raise TrackingReviewError('Requête invalide.')
+        if payload['action'] == 'save' and not isinstance(payload.get('changes'), dict):
+            raise TrackingReviewError('Saisies invalides.')
+        result = edit_document(fiche.pk, **({} if payload['action'] == 'open' else {
+            'version': payload.get('version'), 'generation': payload.get('generation'), 'changes': payload['changes'],
+            'original_values': payload.get('original_values')}))
+    except TrackingBusyError as exc:
+        return JsonResponse({'error': str(exc), 'code': 'tracking_busy'}, status=409)
+    except (ValueError, TrackingReviewError) as exc:
+        return JsonResponse({'error': str(exc)}, status=409)
+    except Exception as exc:
+        locked = getattr(exc, 'ntstatus', None) == 0xC0000043
+        if not locked:
+            logger.exception('Édition fiche impossible dossier=%s', num_dossier)
+        return JsonResponse({'error': 'Le document est ouvert dans Word ou verrouillé par un autre accès. Fermez-le puis réessayez.' if locked else
+            'Le document est momentanément indisponible. Vos saisies restent à l’écran ; réessayez ultérieurement.'}, status=423 if locked else 503)
+    if payload['action'] == 'save':
+        logger.info('Contrôles modifiés manuellement dossier=%s user=%s champs=%s', num_dossier, request.user.pk, len(payload['changes']))
+    response = JsonResponse(result)
+    response['Cache-Control'] = 'private, no-store'
+    return response
+
+
+@login_required
 @require_GET
 def check_refresh(request, num_dossier):
     if not enabled():
