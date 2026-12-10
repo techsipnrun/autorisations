@@ -1,5 +1,6 @@
 """Édition ciblée des occurrences SDT, avec verrou et journal de reprise existants."""
 from copy import deepcopy
+from contextlib import nullcontext
 from datetime import date
 from io import BytesIO
 from zipfile import ZipFile
@@ -141,7 +142,7 @@ def apply_edits(data, changes, fields):
         return output.getvalue(), state
 
 
-def edit_document(pk, *, version=None, generation=None, changes=None, storage=None, transform=None, original_values=None):
+def edit_document(pk, *, version=None, generation=None, changes=None, storage=None, transform=None, original_values=None, read_only=False):
     from django.db import transaction
     from django.utils import timezone
     from autorisations.models.models_generation import FicheSuivi
@@ -161,7 +162,10 @@ def edit_document(pk, *, version=None, generation=None, changes=None, storage=No
         if target != row.template_snapshot.get('document_relative'):
             raise TrackingReviewError('Association du fichier à vérifier.')
         storage = storage or TrackingStorage()
-        with storage.exclusive(target) as held:
+        if read_only and (changes is not None or transform is not None):
+            raise TrackingReviewError('Une écriture exige un accès exclusif.')
+        access = nullcontext(BytesIO(storage.read(target))) if read_only else storage.exclusive(target)
+        with access as held:
             before = held.read()
             if changes is None and transform is None:
                 from autorisations.models.models_generation import DocumentTag

@@ -1,6 +1,6 @@
 /* Édition des seuls contrôles SDT de la fiche de suivi active. */
 window.createTrackingDocxEditor = ({container,popover,frame,render,close,initialSnapshot=null,initialError=''}) => {
-    let editing=false,busy=false,snapshot=null,popup=null,zoom=Number(frame.dataset.previewZoom) || ((window.innerWidth<=1536 || window.innerHeight<=850) ? 1.1 : 1.2);
+    let editing=false,busy=false,snapshot=null,popup=null,zoom=Number(frame.dataset.previewZoom) || ((window.innerWidth<=1536 || window.innerHeight<=850) ? 1 : 1.1);
     const changes={};
     let destroyed=false;
     const endpoint=container.closest('.fiche-suivi-info').dataset.trackingEditUrl;
@@ -15,7 +15,8 @@ window.createTrackingDocxEditor = ({container,popover,frame,render,close,initial
         .tracking-editor-toolbar button{min-height:26px;line-height:1.2;padding:.2rem .5rem;font-size:.8rem;margin:0;box-shadow:none}
         .tracking-editor-toolbar button.tracking-editor-icon{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;min-width:26px;padding:3px;background:transparent;border-color:transparent}
         .tracking-editor-toolbar button.tracking-editor-icon:hover{background:#eef3ed;border-color:#becabd}
-        .tracking-editor-zoom button.tracking-editor-icon{font-size:1.1rem}
+        .tracking-editor-zoom button.tracking-editor-icon{font-size:1.25rem;line-height:1;padding:0}
+        .tracking-editor-zoom button.tracking-editor-icon span{display:block;line-height:1;transform:translateY(-1px)}
         .tracking-editor-toolbar button[hidden]{display:none}
         .tracking-editor-toolbar button:disabled{opacity:.5;cursor:default}
         .tracking-editor-zoom{display:flex;align-items:center;gap:2px;margin-left:auto;margin-right:.6rem}
@@ -36,7 +37,7 @@ window.createTrackingDocxEditor = ({container,popover,frame,render,close,initial
     cross.innerHTML='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
     const zoomGroup=document.createElement('div');zoomGroup.className='tracking-editor-zoom';
     const minus=button('−',()=>changeZoom(-.1)),plus=button('+',()=>changeZoom(.1));
-    for(const [b,title] of [[minus,'Dézoomer'],[plus,'Zoomer']]) {b.title=title;b.setAttribute('aria-label',title);b.className='tracking-editor-icon';}
+    for(const [b,title] of [[minus,'Dézoomer'],[plus,'Zoomer']]) {b.title=title;b.setAttribute('aria-label',title);b.className='tracking-editor-icon';const symbol=document.createElement('span');symbol.textContent=b.textContent;symbol.setAttribute('aria-hidden','true');b.replaceChildren(symbol);}
     zoomGroup.append(minus,plus);
     toolbar.append(save,cancel,zoomGroup,cross);
     const loading=document.createElement('div'),loadingText=document.createElement('span'),gif=document.createElement('img');
@@ -87,10 +88,28 @@ window.createTrackingDocxEditor = ({container,popover,frame,render,close,initial
             if(['Enter',' '].includes(event.key) && event.target.matches('[data-tracking-control]')) {event.preventDefault();showInput(event.target);}
         });
     }
-    function showInput(control) {
+    function showUnavailable(control,message){
+        removePopup();
+        const panel=document.createElement('div');panel.className='tracking-editor-popup';panel.setAttribute('role','alert');
+        const title=document.createElement('strong');title.textContent='Modification indisponible';
+        const detail=document.createElement('p');detail.textContent=message;detail.style.marginBottom='.5rem';
+        panel.append(title,detail,button('Fermer',()=>{removePopup();control.blur();paint();}));document.body.append(panel);
+        const rect=control.getBoundingClientRect(),outer=frame.getBoundingClientRect();
+        panel.style.left=Math.max(12,Math.min(outer.left+rect.left,innerWidth-panel.offsetWidth-12))+'px';
+        panel.style.top=Math.max(12,Math.min(outer.top+rect.bottom+5,innerHeight-panel.offsetHeight-12))+'px';
+        popup={element:panel,dirty:()=>false,apply:()=>removePopup()};
+        panel.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();removePopup();control.blur();paint();}});
+        panel.querySelector('button').focus();
+    }
+    async function showInput(control) {
         if(busy) return;
         if(popup?.dirty() && !window.confirm('Abandonner la saisie de ce champ ?')) return;
         removePopup();
+        busy=true;paint();control.setAttribute('aria-busy','true');
+        try{await request({action:'check'});}
+        catch(error){if(!destroyed)showUnavailable(control,error.message);return;}
+        finally{control.removeAttribute('aria-busy');busy=false;paint();}
+        if(destroyed)return;
         const item=snapshot.controls.find(item=>item.key===control.dataset.trackingControl);if(!item) return;
         const panel=document.createElement('div');panel.className='tracking-editor-popup';panel.setAttribute('role','dialog');panel.setAttribute('aria-label',item.label);
         const label=document.createElement('label');label.textContent=item.label;label.htmlFor='tracking-control-input';

@@ -59,11 +59,11 @@ def edit_controls(request, num_dossier):
         if len(request.body) > 1024 * 1024:
             raise TrackingReviewError('Saisie trop volumineuse.')
         payload = json.loads(request.body)
-        if not isinstance(payload, dict) or payload.get('action') not in ('open', 'save'):
+        if not isinstance(payload, dict) or payload.get('action') not in ('open', 'check', 'save'):
             raise TrackingReviewError('Requête invalide.')
         if payload['action'] == 'save' and not isinstance(payload.get('changes'), dict):
             raise TrackingReviewError('Saisies invalides.')
-        result = edit_document(fiche.pk, **({} if payload['action'] == 'open' else {
+        result = edit_document(fiche.pk, **({'read_only':payload['action']=='open'} if payload['action'] in ('open','check') else {
             'version': payload.get('version'), 'generation': payload.get('generation'), 'changes': payload['changes'],
             'original_values': payload.get('original_values')}))
     except TrackingBusyError as exc:
@@ -74,7 +74,7 @@ def edit_controls(request, num_dossier):
         locked = getattr(exc, 'ntstatus', None) == 0xC0000043
         if not locked:
             logger.exception('Édition fiche impossible dossier=%s', num_dossier)
-        return JsonResponse({'error': 'Le document est ouvert dans Word ou verrouillé par un autre accès. Fermez-le puis réessayez.' if locked else
+        return JsonResponse({'error': 'Le document est ouvert dans Word ou verrouillé par un autre accès. Fermez-le pour modifier des champs.' if locked else
             'Le document est momentanément indisponible. Vos saisies restent à l’écran ; réessayez ultérieurement.'}, status=423 if locked else 503)
     if payload['action'] == 'save':
         logger.info('Contrôles modifiés manuellement dossier=%s user=%s champs=%s', num_dossier, request.user.pk, len(payload['changes']))

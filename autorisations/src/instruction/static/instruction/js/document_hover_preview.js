@@ -230,13 +230,15 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         }
         if(popover.closest('.fiche-suivi-info')) {
+            await Promise.all([...frame.contentDocument.images].map(image=>image.decode().catch(()=>{})));
             for(const article of host.querySelectorAll('section.docx article')) {
                 const table=article.querySelector('table'),image=article.querySelector('img,svg');
                 if(!table || !image || table.contains(image) || !(image.compareDocumentPosition(table)&Node.DOCUMENT_POSITION_FOLLOWING)) continue;
-                const gap=table.getBoundingClientRect().top-image.getBoundingClientRect().bottom;
-                if(gap>8) {
+                const scale=article.offsetWidth ? article.getBoundingClientRect().width/article.offsetWidth : 1;
+                const gap=(table.getBoundingClientRect().top-image.getBoundingClientRect().bottom)/(scale || 1);
+                if(gap>6) {
                     const margin=parseFloat(frame.contentWindow.getComputedStyle(table).marginTop) || 0;
-                    table.style.marginTop=(margin-Math.min(24,gap-8))+'px';
+                    table.style.marginTop=(margin-(gap-6))+'px';
                 }
             }
         }
@@ -339,6 +341,7 @@ document.addEventListener("DOMContentLoaded", () => {
         let previewLoaded = false;
         let previewLoading = false;
         let savedView = null;
+        let resetView = false;
         let closeTimeout = null;
 
         const cancelScheduledClose = () => {
@@ -365,7 +368,8 @@ document.addEventListener("DOMContentLoaded", () => {
             if (previewLoaded || previewLoading || !popover) return;
             const previousFrame=popover.querySelector('iframe.document-apercu-contenu');
             const previousScroll=previousFrame?.contentDocument?.scrollingElement;
-            const view=previousScroll?{top:previousScroll.scrollTop,left:previousScroll.scrollLeft,zoom:previousFrame.dataset.previewZoom}:savedView;
+            const view=resetView ? null : previousScroll?{top:previousScroll.scrollTop,left:previousScroll.scrollLeft,zoom:previousFrame.dataset.previewZoom}:savedView;
+            resetView=false;
             if(view)savedView=view;
             previewLoading=true;
             let openingOverlay;
@@ -407,7 +411,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     let frame=await renderWord(previewUrl,popover,initialSnapshot,persistent || Boolean(view));
                     if(view?.zoom)frame.dataset.previewZoom=view.zoom;
                     if(persistent) {
-                        if(!window.createTrackingDocxEditor) await loadScript(new URL('tracking_docx_editor.js?v=16',script.src).href);
+                        if(!window.createTrackingDocxEditor) await loadScript(new URL('tracking_docx_editor.js?v=18',script.src).href);
                         popover.querySelectorAll('.tracking-editor-toolbar,.tracking-editor-status').forEach(element=>element.remove());
                         container.trackingEditor=window.createTrackingDocxEditor({container,popover,frame,
                             render:snapshot=>renderWord(previewUrl,popover,snapshot),close:()=>closePreview(container),initialSnapshot,initialError});
@@ -510,6 +514,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
 
             activeContainer = container;
+            resetView=true;savedView=null;
             // Une réouverture ne doit pas montrer l’ancien iframe avant de le remplacer.
             if(persistent && !container.classList.contains('is-preview-open'))popover.style.visibility='hidden';
             container.classList.add("is-preview-open");

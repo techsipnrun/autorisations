@@ -57,7 +57,7 @@ class TrackingDocxEditorTests(SimpleTestCase):
         window.fetch=async(url,options)=>{{
             if(url==='/docx')return new Response(Uint8Array.from(atob(encoded),c=>c.charCodeAt(0)));
             const body=JSON.parse(options.body);
-            if(locked)return Response.json({{error:'Word ouvert'}},{{status:423}});
+            if(locked && body.action!=='open')return Response.json({{error:'Word ouvert'}},{{status:423}});
             if(body.action==='save'){{if(syncWaits++<2)return Response.json({{error:'Synchronization',code:'tracking_busy'}},{{status:409}});saves++;if(body.changes['word/document.xml#123']!=='Texte manuel')throw Error('Wrong occurrence');return Response.json({{ok:true}});}}
             return Response.json({{docx:encoded,version:'hash',generation:1,controls:[{{key:'word/document.xml#123',label:'Commentaire du projet',type:'text',value:'',placeholder:'Cliquez ici',choices:[]}}]}});
         }};</script>'''
@@ -140,7 +140,11 @@ class TrackingDocxEditorTests(SimpleTestCase):
                 const bounds=field().getBoundingClientRect(),cellBounds=field().closest('td').getBoundingClientRect();
                 if(bounds.top<cellBounds.top || bounds.bottom>cellBounds.bottom)throw Error('Control crosses cell borders');
                 if(parseFloat(field().ownerDocument.defaultView.getComputedStyle(field().closest('td')).paddingBottom)<4)throw Error('Missing bottom padding');
-                field().click();
+                locked=true;field().click();
+                await wait(()=>document.querySelector('.tracking-editor-popup[role="alert"]'));
+                if(document.querySelector('.tracking-editor-status').textContent)throw Error('Lock message displayed in toolbar');
+                document.querySelector('.tracking-editor-popup button').click();locked=false;
+                field().click();await wait(()=>document.querySelector('.tracking-editor-popup textarea'));
                 const tableWidth=field().closest('table').getBoundingClientRect().width;
                 const input=document.querySelector('.tracking-editor-popup textarea');input.value='a'.repeat(500);
                 const popup=document.querySelector('.tracking-editor-popup');
@@ -152,7 +156,7 @@ class TrackingDocxEditorTests(SimpleTestCase):
                 [...document.querySelectorAll('.tracking-editor-popup button')].find(b=>b.textContent==='Appliquer').click();
                 if(field().closest('table').getBoundingClientRect().width>tableWidth+1)throw Error('Long word widens table');
                 if(field().getBoundingClientRect().height<=bounds.height)throw Error('Long word did not wrap');
-                field().click();document.querySelector('.tracking-editor-popup textarea').value='Texte manuel';
+                field().click();await wait(()=>document.querySelector('.tracking-editor-popup textarea'));document.querySelector('.tracking-editor-popup textarea').value='Texte manuel';
                 [...document.querySelectorAll('.tracking-editor-popup button')].find(b=>b.textContent==='Appliquer').click();
                 if(field().classList.contains('is-empty'))throw Error('Filled control still marked empty');
                 locked=true;[...document.querySelectorAll('.tracking-editor-toolbar button')].find(b=>b.textContent==='Enregistrer').click();
@@ -165,6 +169,10 @@ class TrackingDocxEditorTests(SimpleTestCase):
                 if(syncWaits!==3)throw Error('Busy synchronization not retried');
                 document.querySelector('.tracking-editor-close').click();
                 if(container.classList.contains('is-preview-open'))throw Error('Close failed');
+                document.querySelector('#preview').click();
+                await wait(()=>document.querySelector('iframe').style.visibility==='visible' && document.querySelector('.document-avec-apercu').trackingEditor);
+                if(Number(document.querySelector('iframe').dataset.previewZoom)!==(innerWidth<=1536 || innerHeight<=850 ? 1 : 1.1))throw Error('Previous zoom retained on reopening');
+                document.querySelector('.tracking-editor-close').click();
                 window.fetch=async()=>new Response('',{status:503});
                 document.querySelector('#preview').click();
                 await wait(()=>document.querySelector('.document-apercu-erreur'));
