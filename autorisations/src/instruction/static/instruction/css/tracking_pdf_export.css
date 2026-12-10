@@ -1,0 +1,20 @@
+.tracking-export-action{display:inline-flex;align-items:center;vertical-align:middle;visibility:hidden;opacity:0}
+.tracking-export-action[hidden]{display:none}
+.tracking-export-action .fiche-suivi-icone{width:auto;min-width:62px;height:30px;gap:4px;padding:4px 7px;border:1px solid #cbd5c7;background:transparent;font-size:.75rem;font-weight:600;line-height:1;white-space:nowrap}
+.tracking-export-action:hover .fiche-suivi-icone,.tracking-export-action:focus-within .fiche-suivi-icone{background:#e8eee6}
+.tracking-export-action.is-blocked:hover .fiche-suivi-icone,.tracking-export-action.is-blocked:focus-within .fiche-suivi-icone{background:#fff0d6}
+.tracking-export-action .fiche-suivi-icone svg{width:15px;height:15px;flex-shrink:0}
+.fiche-suivi-info:hover .tracking-export-action,.fiche-suivi-info:focus-within .tracking-export-action{visibility:visible;opacity:1}
+.tracking-export-action button:disabled{opacity:1;cursor:default;pointer-events:none}
+.tracking-export-help{position:fixed;z-index:2147483647;box-sizing:border-box;width:max-content;max-width:min(360px,calc(100vw - 24px));max-height:min(320px,calc(100vh - 24px));overflow:auto;padding:.75rem .9rem;border:1px solid #d5c9ab;border-radius:8px;background:#fffdf6;color:#394335;box-shadow:0 4px 16px #0002;font:13px/1.45 Arial,sans-serif}
+.tracking-export-help[hidden]{display:none}
+.tracking-export-help strong{display:block;font-weight:600}
+.tracking-export-help ul{margin:.4rem 0 0;padding-left:1.15rem}
+.tracking-export-help p{margin:0}
+.tracking-export-help{overflow-wrap:anywhere;white-space:normal}
+.tracking-export-status{margin:.5rem 0 0;font-size:.85rem;overflow-wrap:anywhere}
+.tracking-export-status:empty{display:none}
+.tracking-export-status.is-success{color:#286331}
+.tracking-export-status.is-error{color:#a12727}
+.tracking-export-status.is-pending{color:#4b5c50}
+@media(hover:none){.tracking-export-action{visibility:visible;opacity:1}}

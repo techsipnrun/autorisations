@@ -155,15 +155,17 @@ def resume_move(storage, operation, *, reverse=False):
         raise TrackingReviewError('Le fichier déplacé ne correspond plus au journal.')
 
 
-def prepare_signature(pk, pdf, storage=None):
+def prepare_signature(pk, pdf, storage=None, *, archived=False):
     """Préparer un PDF déjà validé par le formulaire, sans changer l'étape métier."""
     if not pdf.startswith(b'%PDF-') or b'%%EOF' not in pdf[-4096:]:
         raise TrackingReviewError('Un fichier PDF complet est obligatoire.')
     storage = storage or TrackingStorage()
     with cycle_lock(pk):
         fiche = FicheSuivi.objects.select_related('id_dossier__id_etape_dossier').get(pk=pk)
-        if fiche.id_dossier.id_etape_dossier.est_archivage:
+        if fiche.id_dossier.id_etape_dossier.est_archivage and not archived:
             raise TrackingReviewError('Le dossier est archivé ; le dépôt est refusé.')
+        if archived and not fiche.id_dossier.id_etape_dossier.est_archivage:
+            raise TrackingReviewError('Le dossier doit encore être archivé pour ce dépôt.')
         operation = fiche.operation_cycle
         if fiche.etat_cycle == 'signature' and operation.get('kind') == 'sign':
             if operation['after_sha256'] != digest(pdf):
@@ -189,7 +191,7 @@ def prepare_signature(pk, pdf, storage=None):
         return operation['token']
 
 
-def confirm_signature(pk, token, *, user=None):
+def confirm_signature(pk, token, *, user=None, archived=False):
     """Appeler dans la transaction confirmant le dépôt de l'acte signé."""
     if not enabled() or not connection.in_atomic_block:
         raise TrackingReviewError('Confirmation attendue dans la transaction métier active.')
@@ -197,7 +199,9 @@ def confirm_signature(pk, token, *, user=None):
     operation = fiche.operation_cycle
     if fiche.etat_cycle != 'signature' or operation.get('kind') != 'sign' or operation.get('token') != token:
         raise TrackingReviewError('Le dépôt de la fiche a changé.')
-    if fiche.id_dossier.id_etape_dossier.etape != 'Acte à envoyer':
+    if archived and not fiche.id_dossier.id_etape_dossier.est_archivage:
+        raise TrackingReviewError('Le dossier doit encore être archivé pour ce dépôt.')
+    if not archived and fiche.id_dossier.id_etape_dossier.etape != 'Acte à envoyer':
         raise TrackingReviewError('La transmission de l’acte signé doit être confirmée dans la même transaction.')
     document = Document.objects.create(titre=operation['filename'], emplacement=operation['root'],
         id_nature=DocumentNature.objects.get(nature='Fiche de suivi signée', actif=True, est_acte=False),

@@ -118,7 +118,33 @@ def replace_pdf(request, num_dossier):
     if not enabled():
         raise Http404
     dossier = get_object_or_404(Dossier, numero=num_dossier)
-    fiche = get_object_or_404(FicheSuivi, id_dossier=dossier)
+    fiche = FicheSuivi.objects.filter(id_dossier=dossier).first()
+    if dossier.id_etape_dossier.est_archivage and (fiche is None or not fiche.id_document_signe_id):
+        from .views import _dossier_context
+        from .services.tracking.cycle import validate_signed_upload, prepare_signature, confirm_signature
+        from .services.tracking.configuration import choose_template
+        from django.db import transaction
+        from .services.tracking.storage import TrackingReviewError
+        dossier = _dossier_context(request, num_dossier)
+        try:
+            pdf = validate_signed_upload(request.FILES.get('fiche_suivi_signee'))
+            if fiche is None:
+                template = choose_template(dossier)
+                if template is None:
+                    raise TrackingReviewError('Aucun modèle de fiche de suivi n’est configuré pour ce dossier.')
+                fiche, _ = FicheSuivi.objects.get_or_create(id_dossier=dossier, defaults={'id_template':template})
+            token = prepare_signature(fiche.pk, pdf, archived=True)
+            with transaction.atomic():
+                Dossier.objects.select_for_update().get(pk=dossier.pk)
+                confirm_signature(fiche.pk, token, user=request.user, archived=True)
+        except Exception:
+            logger.exception('Dépôt fiche archivée impossible dossier=%s', dossier.numero)
+            messages.error(request, 'Le dépôt n’a pas pu être confirmé. Vérifiez le PDF et réessayez avec le même fichier. Aucun fichier existant n’est écrasé.')
+        else:
+            messages.success(request, 'La fiche de suivi PDF signée a été ajoutée au dossier.')
+        return redirect('instruction_dossier', num_dossier=num_dossier)
+    if fiche is None:
+        raise Http404
     if not can_replace_signed(fiche, request.user):
         raise PermissionDenied
     try:

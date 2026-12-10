@@ -17,6 +17,7 @@
         <h2 data-tag-heading>Nouveau tag</h2>
         <label><span>Nom du tag * {% include 'backoffice/balise_help.html' with key='tag-code' text='Nom de la balise interne du contrôle de contenu dans Word. Il reste fixe après création.' %}</span><input name="code" required maxlength="200" pattern="[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*"></label>
         <label>Libellé *<input name="libelle" required maxlength="200"></label>
+        <label style="display:flex;align-items:center;gap:.5rem"><input type="checkbox" name="obligatoire" style="width:auto;margin:0">Obligatoire pour l’export PDF</label>
         <label>Origine de la valeur *<select name="source" required><option value="AGIDA">Information AGIDA</option><option value="FORMULAIRE">Information du formulaire</option><option value="MANUELLE">Saisie manuelle</option></select></label>
         <p data-tag-manual hidden><em>Ce contrôle se remplit dans Word ou depuis l’aperçu. Les actualisations automatiques conservent son contenu, même vide.</em></p>
         <label data-tag-agida>Information AGIDA *<select name="source_propriete" required></select></label>

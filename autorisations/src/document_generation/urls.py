@@ -1,8 +1,9 @@
 from django.urls import path
-from . import views, history_views, number_views, tracking_views
+from . import views, history_views, number_views, tracking_views, export_views
 
 app_name = "document_generation"
 urlpatterns = [
+    path('dossier/<int:num_dossier>/fiche-suivi/export-pdf/', export_views.export_pdf, name='export_tracking_pdf'),
     path('dossier/<int:num_dossier>/fiche-suivi/signer/', tracking_views.sign_tracking, name='sign_tracking'),
     path('dossier/<int:num_dossier>/fiche-suivi/edition/', tracking_views.edit_controls, name='edit_tracking_controls'),
     path('dossier/<int:num_dossier>/fiche-suivi/recreer/', tracking_views.recreate_docx, name='recreate_tracking_docx'),

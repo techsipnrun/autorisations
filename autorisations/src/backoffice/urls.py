@@ -16,6 +16,7 @@ urlpatterns = [
     path('back-office/documents/tags/champs/<int:demarche_id>/', tags.champs_dates, name='back_office_tag_champs'),
     path('back-office/documents/tags/creer/', tags.enregistrer, name='back_office_tag_creer'),
     path('back-office/documents/tags/<int:tag_id>/enregistrer/', tags.enregistrer, name='back_office_tag_enregistrer'),
+    path('back-office/documents/tags/<int:tag_id>/obligation/', tags.obligation, name='back_office_tag_obligation'),
     path('back-office/documents/tags/<int:tag_id>/supprimer/', tags.supprimer, name='back_office_tag_supprimer'),
     path('back-office/types-actes/rapport-ca/nommage/', types_actes.enregistrer_nommage_rapport_ca, name='back_office_nommage_rapport_ca'),
     path("back-office/documents/balises/", balises.catalogue, name="back_office_balises"),

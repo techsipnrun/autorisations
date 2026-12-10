@@ -201,10 +201,10 @@ class TrackingSigningTests(SimpleTestCase):
         with self.assertRaises(PermissionDenied):
             signer_for(NS(pk=1), user, 'admin')
 
-    def test_sppn_shortcut_only_applies_in_the_current_cycle_and_matching_group(self):
-        from document_generation.services.tracking.signing import raccourci_sppn
+    def test_shortcut_only_applies_in_current_cycle_for_any_demarche(self):
+        from document_generation.services.tracking.signing import raccourci_signature
         from autorisations.models.models_instruction import DossierAction
-        dossier=NS(id_demarche=NS(type='Mission scientifique'),id_groupeinstructeur=NS(nom='Mission scientifique'),
+        dossier=NS(id_demarche=NS(type='Demarche de test'),id_groupeinstructeur=NS(nom='Autre groupe'),
             id_etape_dossier=NS(etape='En attente de signature'))
         cases=[(['Prêt à la signature','Passage en instruction'],True),
             (['Prêt à la signature','Validé avant signature'],False),
@@ -212,18 +212,18 @@ class TrackingSigningTests(SimpleTestCase):
         for actions, expected in cases:
             with self.subTest(actions=actions), patch.object(DossierAction.objects,'filter') as query:
                 query.return_value.order_by.return_value.values_list.return_value=actions
-                self.assertIs(raccourci_sppn(dossier),expected)
-        dossier.id_groupeinstructeur.nom='Autre groupe'
+                self.assertIs(raccourci_signature(dossier),expected)
+        dossier.id_etape_dossier.etape='En instruction'
         with patch.object(DossierAction.objects,'filter') as query:
-            self.assertFalse(raccourci_sppn(dossier));query.assert_not_called()
+            self.assertFalse(raccourci_signature(dossier));query.assert_not_called()
 
-    def test_sppn_assigned_instructor_can_sign_validator_slot_only_for_shortcut(self):
+    def test_assigned_instructor_can_sign_validator_slot_only_for_shortcut(self):
         from document_generation.services.tracking import signing
         user=NS(is_authenticated=True,email='user@example.org')
         with patch.object(signing.Instructeur.objects,'filter') as people, \
              patch.object(signing.DossierValideur.objects,'filter') as validators, \
              patch.object(signing.DossierInstructeur.objects,'filter') as instructors, \
-             patch.object(signing,'raccourci_sppn',return_value=True) as shortcut:
+             patch.object(signing,'raccourci_signature',return_value=True) as shortcut:
             signer=NS(pk=12);people.return_value.first.return_value=signer
             validators.return_value.exists.return_value=False
             instructors.return_value.exists.return_value=True

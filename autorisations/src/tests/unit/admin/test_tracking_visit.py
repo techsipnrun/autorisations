@@ -13,7 +13,7 @@ class TrackingVisitTests(SimpleTestCase):
         from document_generation.services import tracking_display
         with patch.object(tracking_display, 'enabled', return_value=False), \
              patch.object(tracking_display.FicheSuivi, 'objects') as manager:
-            self.assertEqual(tracking_display.tracking_context(SimpleNamespace(pk=1)), {})
+            self.assertEqual(tracking_display.tracking_context(SimpleNamespace(pk=1, id_etape_dossier=SimpleNamespace(est_archivage=False))), {})
             self.assertEqual(manager.mock_calls, [])
 
     def test_disabled_feature_skips_visit_without_database_query(self):
@@ -21,14 +21,15 @@ class TrackingVisitTests(SimpleTestCase):
              patch.object(visit.Dossier, 'objects') as manager:
             visit.refresh_on_visit(34865338)
             self.assertEqual(manager.mock_calls, [])
-    def check(self, row, dossier=True):
+    def check(self, row, dossier=True, stage='En instruction'):
         with patch.object(visit, 'enabled', return_value=True), \
              patch.object(visit.transaction, 'atomic', side_effect=lambda: nullcontext()), \
              patch.object(visit.transaction, 'on_commit') as commit, \
              patch.object(visit.Dossier, 'objects') as dossiers, \
              patch.object(visit.FicheSuivi, 'objects') as fiches, \
              patch.object(visit, 'request_sync') as request:
-            dossiers.filter.return_value.first.return_value = SimpleNamespace(pk=1) if dossier else None
+            dossiers.filter.return_value.first.return_value = SimpleNamespace(pk=1,
+                id_etape_dossier=SimpleNamespace(etape=stage)) if dossier else None
             fiches.select_for_update.return_value.filter.return_value.first.return_value = row
             visit.refresh_on_visit(34865338)
             self.assertEqual(dossiers.filter.call_args.kwargs['id_etape_dossier__est_archivage'], False)
@@ -46,6 +47,18 @@ class TrackingVisitTests(SimpleTestCase):
         commit, request = self.check(self.row())
         request.assert_called_once_with(1, existing_only=True)
         commit.assert_called_once()
+
+    def test_visit_only_creates_missing_fiche_in_reception_or_preinstruction(self):
+        for stage in ('À affecter', 'En pré-instruction', 'En instruction',
+                      'En attente de compléments', 'En attente de signature'):
+            with self.subTest(stage=stage):
+                commit, request = self.check(None, stage=stage)
+                if stage in ('À affecter', 'En pré-instruction'):
+                    request.assert_called_once_with(1)
+                    commit.assert_called_once()
+                else:
+                    request.assert_not_called()
+                    commit.assert_not_called()
 
     def test_recent_success_does_not_launch(self):
         commit, request = self.check(self.row(derniere_reussite=timezone.now()))
@@ -127,4 +140,4 @@ class TrackingVisitTests(SimpleTestCase):
              patch.object(display.transaction, 'atomic', side_effect=lambda: nullcontext()), \
              patch.object(display.FicheSuivi, 'objects') as fiches:
             fiches.select_related.return_value.filter.return_value.first.return_value = fiche
-            self.assertEqual(display.tracking_context(SimpleNamespace(pk=1)), {'fiche_suivi_pending': True})
+            self.assertEqual(display.tracking_context(SimpleNamespace(pk=1, id_etape_dossier=SimpleNamespace(est_archivage=False))), {'fiche_suivi_pending': True})

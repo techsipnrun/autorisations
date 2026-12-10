@@ -170,9 +170,12 @@ def edit_document(pk, *, version=None, generation=None, changes=None, storage=No
             if changes is None and transform is None:
                 from autorisations.models.models_generation import DocumentTag
                 controls = inventory(before, row.controles)
-                labels = dict(DocumentTag.objects.filter(code__in=[item['tag'] for item in controls]).values_list('code', 'libelle'))
+                labels = {code:(label,required) for code,label,required in DocumentTag.objects.filter(
+                    code__in=[item['tag'] for item in controls]).values_list('code', 'libelle', 'obligatoire')}
                 for item in controls:
-                    item['label'] = labels.get(item['tag']) or item['label']
+                    label,required = labels.get(item['tag'], (item['label'],None))
+                    item['label'] = label or item['label']
+                    item['required'] = required is True
                 return {'version': digest(before), 'generation': row.id_generation_id,
                         'controls': controls, 'docx': packed(before)}
             unchanged_selection = False

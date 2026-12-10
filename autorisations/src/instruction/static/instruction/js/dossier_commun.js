@@ -30,7 +30,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (state.html && (!pending || !state.pending) && (pending || availability!==state.availability)) {
                 const host = document.createElement('div');
                 host.innerHTML = state.html;
-                const next = host.firstElementChild;
+                const next = host.querySelector('.fiche-suivi-info');
                 if (next) {
                     fiche.replaceWith(next);
                     fiche = next;

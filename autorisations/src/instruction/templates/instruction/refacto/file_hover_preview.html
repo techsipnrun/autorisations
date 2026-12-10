@@ -38,6 +38,13 @@
                     onclick="copierPath(this, this.dataset.chemin)" title="Copier l’emplacement" aria-label="Copier l’emplacement du fichier">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V3H3v13h5"/></svg>
             </button>
+            {% if tracking_export %}
+            <span class="tracking-export-action" data-tracking-export-action tabindex="0" title="Vérification des champs obligatoires…">
+                <button type="button" class="fiche-suivi-icone" data-tracking-export disabled aria-label="Convertir en PDF">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg><span aria-hidden="true">PDF</span>
+                </button>
+            </span>
+            {% endif %}
             <span class="fiche-suivi-copie-feedback copie-feedback" role="status">Emplacement copié</span>
         {% elif preview_first %}
             <a href="{{ document_url }}?download=1" class="document-download-link" title="Télécharger le document" aria-label="Télécharger {{ libelle }}">

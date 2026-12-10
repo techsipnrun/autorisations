@@ -25,9 +25,10 @@ class TrackingEditingTests(SimpleTestCase):
              patch.object(FicheSuivi.objects,'select_related') as query, \
              patch.object(DocumentTag.objects,'filter') as tags:
             query.return_value.get.return_value=row
-            tags.return_value.values_list.return_value=[('test','Commentaire du projet')]
+            tags.return_value.values_list.return_value=[('test','Commentaire du projet',True)]
             result=edit_document(1,storage=storage)
         self.assertEqual(result['controls'][0]['label'],'Commentaire du projet')
+        self.assertTrue(result['controls'][0]['required'])
 
     def test_manual_edit_preserves_theme_color_but_automatic_fill_is_black(self):
         from lxml import etree

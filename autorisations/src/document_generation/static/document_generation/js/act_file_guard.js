@@ -115,6 +115,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if(!box || !nature) return;
         box.classList.add('generated-act-selection-layout');
         const info=document.createElement('p');info.className='generated-act-provenance';info.hidden=true;info.setAttribute('role','status');box.append(info);
+        // Les rappels concernent toute la sélection, pas seulement la colonne des fichiers.
+        const footer=document.createElement('div');footer.className='generated-act-selection-footer';
+        box.querySelectorAll('.selection-fichier-work > .fichier-selectionne,.selection-fichier-work > .work-vide').forEach(item=>footer.append(item));
+        if(footer.childElementCount)box.append(footer);
         info.id=`act-candidate-message-${guardIndex}`;
         let hoveredFilename=null;
         function candidateError(filename) {

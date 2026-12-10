@@ -1,7 +1,9 @@
 import os
 import re
+import logging
 
 import smbclient
+from smbprotocol.exceptions import SMBException
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -379,11 +381,15 @@ def build_documents_for_dossier(dossier):
     dossier_work_path = os.path.join(os.environ.get("NAS_ROOT"), dossier.emplacement, "Work")
     dossier_work_path = dossier_work_path.replace("\\", "/")
 
-    if smbclient.path.exists(dossier_work_path):
-        for nom in smbclient.listdir(dossier_work_path):
-            lower = nom.lower()
-            if lower.endswith((".doc", ".docx", ".odt")):
-                work_files.append(nom)
+    try:
+        if smbclient.path.exists(dossier_work_path):
+            for nom in smbclient.listdir(dossier_work_path):
+                lower = nom.lower()
+                if lower.endswith((".doc", ".docx", ".odt")):
+                    work_files.append(nom)
+    except (OSError, SMBException):
+        logging.getLogger(__name__).exception('Lecture de Work indisponible dossier=%s', dossier.numero)
+        work_files = []
 
     work_files.sort(key=str.lower)
 

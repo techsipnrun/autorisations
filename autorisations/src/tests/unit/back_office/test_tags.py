@@ -23,6 +23,7 @@ class TagsTests(SimpleTestCase):
             tags.catalogue(request)
 
     def test_tag_accepts_only_existing_agida_sources(self):
+        self.assertIsNone(DocumentTag().obligatoire)
         self.assertTrue(DocumentTag._meta.get_field('source_propriete').unique)
         tag = DocumentTag(code='dossier.custom', libelle='Numero', source_propriete='dossier.numero')
         tag.clean()
@@ -45,6 +46,26 @@ class TagsTests(SimpleTestCase):
         self.assertEqual(response.status_code,200)
         verify.assert_not_called()
 
+    def test_card_chip_changes_only_obligation_and_unchecking_restores_null(self):
+        for value, expected in [('on',True),('',None)]:
+            with self.subTest(value=value):
+                tag=DocumentTag(id=2,code='date.reception',libelle='Réception',source_propriete='date.reception_dossier')
+                with patch.object(tags.transaction,'atomic',return_value=nullcontext()), \
+                     patch.object(DocumentTag,'objects'),patch.object(tags,'get_object_or_404',return_value=tag), \
+                     patch.object(tag,'save') as save:
+                    response=tags.obligation(self.request('post',{'obligatoire':value}),2)
+                self.assertEqual(response.status_code,200)
+                self.assertIs(tag.obligatoire,expected)
+                self.assertEqual(tag.code,'date.reception')
+                self.assertEqual(tag.libelle,'Réception')
+                save.assert_called_once_with(update_fields=['obligatoire'])
+
+    def test_chip_refuses_non_admin_before_database(self):
+        request=self.request('post',{'obligatoire':'on'});request.user.is_superuser=False
+        with patch.object(tags,'get_object_or_404') as get:
+            with self.assertRaises(PermissionDenied):tags.obligation(request,2)
+            get.assert_not_called()
+
     def test_usage_includes_unknown_detected_tags_and_cached_mappings(self):
         a = SimpleNamespace(sources_suivi={'test': 'dossier.numero'}, rapport_validation=None)
         b = SimpleNamespace(sources_suivi={}, rapport_validation={'balises': [{'code': 'test'}]})
@@ -62,9 +83,10 @@ class TagsTests(SimpleTestCase):
              patch.object(tag, 'save'), patch.object(tags, 'templates_utilisateurs', return_value=affected), \
              patch('document_generation.services.verification.TemplateVerificationService.verify') as verify:
             response=tags.enregistrer(self.request('post', {'code':'renamed', 'libelle':'New',
-                'source_propriete':'dossier.emplacement'}), tag_id=2)
+                'source_propriete':'dossier.emplacement','obligatoire':'on'}), tag_id=2)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(tag.code, 'test')
+        self.assertIs(tag.obligatoire, True)
         self.assertEqual(tag.source_propriete, 'dossier.emplacement')
         self.assertEqual([call.args[0] for call in verify.call_args_list], [15,16])
 

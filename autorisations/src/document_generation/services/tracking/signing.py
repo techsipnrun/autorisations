@@ -23,12 +23,8 @@ REL = 'http://schemas.openxmlformats.org/package/2006/relationships'
 CT = 'http://schemas.openxmlformats.org/package/2006/content-types'
 
 
-def raccourci_sppn(dossier):
-    demarche = getattr(dossier, 'id_demarche', None)
-    groupe = getattr(dossier, 'id_groupeinstructeur', None)
-    if (' '.join((getattr(demarche, 'type', '') or '').split()).casefold() != 'mission scientifique'
-            or ' '.join((getattr(groupe, 'nom', '') or '').split()).casefold() != 'mission scientifique'):
-        return False
+def raccourci_signature(dossier):
+    """Reconnaître le saut de validation dans le cycle courant, quelle que soit la démarche."""
     etape = getattr(dossier, 'id_etape_dossier', None)
     if getattr(etape, 'etape', '') not in ('En attente de signature', 'Acte à envoyer', 'À publier au RAA'):
         return False
@@ -53,7 +49,7 @@ def signer_for(dossier, user, role):
         raise PermissionDenied
     signer = Instructeur.objects.filter(email__iexact=(user.email or '').strip()).first()
     assigned = bool(signer and ROLES[role].objects.filter(id_dossier=dossier, id_instructeur=signer).exists())
-    if not assigned and signer and role == 'valideur' and raccourci_sppn(dossier):
+    if not assigned and signer and role == 'valideur' and raccourci_signature(dossier):
         assigned = DossierInstructeur.objects.filter(id_dossier=dossier, id_instructeur=signer).exists()
     if not assigned:
         raise PermissionDenied('Seule une personne affectée à ce rôle sur le dossier peut signer.')

@@ -42,18 +42,19 @@
     <script src="{% static 'instruction/js/partage_mails.js' %}"></script>
 
     <!-- JS commun à instruction_dossier et preinstruction_dossier -->
-    <script src="{% static 'instruction/js/dossier_commun.js' %}?v=20"></script>
+    <script src="{% static 'instruction/js/dossier_commun.js' %}?v=21"></script>
     <script src="{% static 'instruction/js/actions_dossier.js' %}?v=2" defer></script>
-    <script src="{% static 'instruction/js/document_hover_preview.js' %}?v=48" data-jszip-url="{% static 'document_generation/vendor/jszip-3.10.2.min.js' %}" data-docx-url="{% static 'document_generation/vendor/docx-preview-0.4.1.min.js' %}"></script>
+    <script src="{% static 'instruction/js/document_hover_preview.js' %}?v=53" data-jszip-url="{% static 'document_generation/vendor/jszip-3.10.2.min.js' %}" data-docx-url="{% static 'document_generation/vendor/docx-preview-0.4.1.min.js' %}"></script>
     <script src="{% static 'instruction/js/projet_acte_identique.js' %}?v=5" defer></script>
     <script src="{% static 'instruction/js/mails_dossier.js' %}?v=1" defer></script>
     <link rel="stylesheet" href="{% static 'instruction/css/dossiers_lies.css' %}?v=4">
     <link rel="stylesheet" href="{% static 'instruction/css/dossier_actions_menu.css' %}?v=4">
     <script src="{% static 'instruction/js/dossiers_lies.js' %}?v=3" defer></script>
 
-<link rel="stylesheet" href="{% static 'instruction/css/tracking.css' %}?v=3">
+<link rel="stylesheet" href="{% static 'instruction/css/tracking.css' %}?v=5">
 <link rel="stylesheet" href="{% static 'instruction/css/tracking_signing.css' %}?v=1">
     <script src="{% static 'instruction/js/tracking_signing.js' %}?v=4" defer></script>
+    <script src="{% static 'instruction/js/tracking_pdf_export.js' %}?v=6" defer></script>
 </head>
 
 
@@ -567,16 +568,13 @@
                             <label for="choix_intermediaire_dir-sppn">Choisir qui fera l’intermédiaire avec la direction :</label>
                             <select name="intermediaire_dir" id="choix_intermediaire_dir-sppn">
                                 <option value="" disabled selected>-- Sélectionner un intermédiaire --</option>
-                                <!-- SPPN -->
                                 {% if demarche.service == 'SPPN' %}
-                                    {% for idir in intermediaires_dir_sppn %}
-                                        <option value="{{ idir.id }}"> {{ idir }} </option>
+                                    {% for idir in intermediaires_dir_sppn_et_instructeurs %}
+                                        <option value="{{ idir.id }}">{{ idir }}</option>
                                     {% endfor %}
-
-                                    {% for i in instructeurs_du_dossier %}
-                                        {% if i not in intermediaires_dir_sppn %}
-                                            <option value="{{ i.id }}"> {{ i }} </option>
-                                        {% endif %}
+                                {% else %}
+                                    {% for idir in intermediaires_dir_saadd_et_instructeurs %}
+                                        <option value="{{ idir.id }}">{{ idir }}</option>
                                     {% endfor %}
                                 {% endif %}
                             </select>

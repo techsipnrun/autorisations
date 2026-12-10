@@ -444,6 +444,7 @@ class FicheSuivi(models.Model):
 class DocumentTag(models.Model):
     code = models.CharField(max_length=200, unique=True)
     libelle = models.CharField(max_length=200)
+    obligatoire = models.BooleanField(null=True, blank=True, default=None)
     source = models.CharField(max_length=20, default='AGIDA', choices=[('AGIDA', 'Information AGIDA'), ('FORMULAIRE', 'Information du formulaire'), ('MANUELLE', 'Saisie manuelle')])
     traitement = models.CharField(max_length=30, blank=True, default='')
     source_propriete = models.CharField(max_length=200, unique=True, null=True, blank=True,
@@ -473,6 +474,28 @@ class DocumentTag(models.Model):
             validate_sources({self.code: {'origine': 'MANUELLE'}})
         else:
             raise ValidationError('Origine du tag invalide.')
+
+
+class FicheSuiviExportPdf(models.Model):
+    id = models.AutoField(primary_key=True)
+    id_fiche = models.ForeignKey(FicheSuivi, models.CASCADE, db_column='id_fiche', related_name='exports_pdf')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, models.SET_NULL, null=True, db_column='id_user')
+    generation_id = models.IntegerField()
+    source = models.TextField()
+    statut = models.CharField(max_length=20, default='en_attente')
+    cible = models.TextField(blank=True, default='')
+    empreinte_source = models.CharField(max_length=64, blank=True, default='')
+    empreinte_pdf = models.CharField(max_length=64, blank=True, default='')
+    erreur = models.TextField(blank=True, default='')
+    date_creation = models.DateTimeField(default=timezone.now)
+    date_debut = models.DateTimeField(null=True, blank=True)
+    date_fin = models.DateTimeField(null=True, blank=True)
+    duree_secondes = models.FloatField(null=True, blank=True)
+
+    class Meta:
+        managed = False
+        db_table = '"generation"."fiche_suivi_export_pdf"'
+        ordering = ['-id']
 
 
 class DocumentTagSourceChamp(models.Model):

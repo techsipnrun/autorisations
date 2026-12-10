@@ -211,6 +211,7 @@ document.addEventListener('DOMContentLoaded', () => {
             form.elements.code.readOnly=!!selected;
             panel.querySelector('[data-tag-delete]').hidden=!selected;
             form.elements.libelle.value=selected?.libelle || '';
+            form.elements.obligatoire.checked=selected?.obligatoire===true;
             form.elements.source.value=selected?.source || 'AGIDA';
             dateMappings=(selected?.correspondances || []).map(m=>({...m}));
             scopes=['all'];mappingError='';form.elements.traitement.value=selected?.traitement || '';
@@ -240,9 +241,22 @@ document.addEventListener('DOMContentLoaded', () => {
         const search=panel.querySelector('[data-tags-search]').value.toLocaleLowerCase();
         const type=panel.querySelector('[data-tags-type]').value;
         for(const row of rows.filter(r=>(!type || (r.source || 'AGIDA')===type) && `${r.code} ${r.libelle} ${r.source_libelle}`.toLocaleLowerCase().includes(search))) {
-            const card=node('a','');card.className='bo-documents-card';card.href=`#documents/tags/${row.id}`;
-            card.append(node('strong',row.libelle),node('code',row.code));
-            if((row.source || 'AGIDA')!=='AGIDA')card.append(node('span',row.source_libelle));
+            const card=node('article','');card.className='bo-documents-card';
+            const link=node('a','');link.className='bo-tag-card-link';link.href=`#documents/tags/${row.id}`;
+            link.append(node('strong',row.libelle),node('code',row.code));card.append(link);
+            const chip=node('button','');chip.type='button';chip.className='bo-tag-required-chip';
+            const paintChip=()=>{chip.textContent=row.obligatoire?'Obligatoire':'Facultatif';chip.classList.toggle('is-required',row.obligatoire===true);chip.setAttribute('aria-pressed',String(row.obligatoire===true));chip.setAttribute('aria-label',`Obligatoire pour l’export PDF : ${row.libelle}`);chip.title=row.obligatoire?'Rendre facultatif pour l’export PDF':'Rendre obligatoire pour l’export PDF';};
+            paintChip();chip.addEventListener('click',async()=>{
+                chip.disabled=true;
+                try{
+                    const payload=new FormData();payload.set('csrfmiddlewaretoken',form.querySelector('[name=csrfmiddlewaretoken]')?.value || '');payload.set('obligatoire',row.obligatoire?'':'on');
+                    const response=await fetch(`${panel.dataset.tagsUrl}${row.id}/obligation/`,{method:'POST',credentials:'same-origin',body:payload});
+                    if(!response.headers.get('content-type')?.includes('application/json'))throw Error('Session expirée. Rechargez la page.');
+                    const data=await response.json();if(!response.ok)throw Error(data.erreur || 'Modification impossible.');
+                    row.obligatoire=data.obligatoire;paintChip();status.textContent='';
+                }catch(error){status.textContent=error.message;}finally{chip.disabled=false;}
+            });card.append(chip);
+            card.append(node('span',(row.source || 'AGIDA')==='AGIDA'?'Connu AGIDA':row.source_libelle));
             card.append(node('small',`${row.templates.length} modèle(s)`));list.append(card);
         }
         if(!list.children.length) list.append(node('p','Aucun tag à afficher.'));

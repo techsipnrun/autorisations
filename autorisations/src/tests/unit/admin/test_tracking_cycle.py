@@ -9,6 +9,36 @@ from document_generation.services.tracking_storage import TrackingReviewError, d
 
 
 class TrackingCycleTests(SimpleTestCase):
+    def test_archived_deposit_requires_archived_dossier(self):
+        fiche = SimpleNamespace(id_dossier=SimpleNamespace(
+            id_etape_dossier=SimpleNamespace(est_archivage=False)))
+        with patch.object(cycle, 'cycle_lock', side_effect=lambda pk: nullcontext()), \
+             patch.object(cycle.FicheSuivi, 'objects') as fiches:
+            fiches.select_related.return_value.get.return_value = fiche
+            storage = Mock()
+            with self.assertRaises(TrackingReviewError):
+                cycle.prepare_signature(1, b'%PDF-test\n%%EOF', storage, archived=True)
+            storage.publish.assert_not_called()
+
+    def test_archived_confirmation_links_signed_pdf_without_stage_change(self):
+        dossier = SimpleNamespace(id_etape_dossier=SimpleNamespace(est_archivage=True, etape='Archivé'))
+        fiche = SimpleNamespace(etat_cycle='signature', id_dossier=dossier, save=Mock(),
+            operation_cycle={'kind':'sign', 'token':'abc', 'filename':'fiche.pdf', 'root':'Dossier/'})
+        with patch.object(cycle, 'enabled', return_value=True), \
+             patch.object(cycle, 'connection', SimpleNamespace(in_atomic_block=True)), \
+             patch.object(cycle.FicheSuivi, 'objects') as fiches, \
+             patch.object(cycle.Document, 'objects') as documents, \
+             patch.object(cycle.DocumentNature, 'objects'), \
+             patch.object(cycle.DocumentFormat, 'objects'), \
+             patch.object(cycle.DossierDocument, 'objects') as links:
+            fiches.select_for_update.return_value.select_related.return_value.get.return_value = fiche
+            user = Mock()
+            cycle.confirm_signature(1, 'abc', user=user, archived=True)
+            links.create.assert_called_once_with(id_dossier=dossier, id_document=documents.create.return_value)
+            self.assertEqual(fiche.etat_cycle, 'signe')
+            self.assertIs(fiche.id_deposant, user)
+            self.assertEqual(dossier.id_etape_dossier.etape, 'Archivé')
+
     def test_intermediate_return_keeps_cycle(self):
         fiche = SimpleNamespace(id_document_signe_id=None,
             id_dossier=SimpleNamespace(id_etape_dossier=SimpleNamespace(est_archivage=False)))
@@ -98,7 +128,7 @@ class TrackingCycleTests(SimpleTestCase):
                 cycle.confirm_signature(1, 'abc')
         documents.create.assert_not_called()
 
-    def test_signed_pdf_shown_for_archive_but_unsigned_docx_hidden(self):
+    def test_archived_without_signed_pdf_keeps_upload_block(self):
         from document_generation.services import tracking_display as display
         document = SimpleNamespace(emplacement='Dossier/', titre='fiche.pdf')
         fiche = SimpleNamespace(etat_cycle='signe', id_document_signe_id=2, id_document_signe=document, template_snapshot={},
@@ -108,7 +138,7 @@ class TrackingCycleTests(SimpleTestCase):
              patch.object(display, 'dev_nas_root', return_value='\\\\server\\dev'), \
              patch.object(display.FicheSuivi, 'objects') as fiches:
             fiches.select_related.return_value.filter.return_value.first.return_value = fiche
-            result = display.tracking_context(SimpleNamespace(pk=1))
+            result = display.tracking_context(SimpleNamespace(pk=1, id_etape_dossier=SimpleNamespace(est_archivage=True)))
             self.assertEqual(result['fiche_suivi_info']['icone'], 'instruction/img/logo_pdf.png')
             fiche.id_document_signe_id = None
-            self.assertEqual(display.tracking_context(SimpleNamespace(pk=1)), {})
+            self.assertTrue(display.tracking_context(SimpleNamespace(pk=1, id_etape_dossier=SimpleNamespace(est_archivage=True)))['fiche_suivi_archive_sans_pdf'])

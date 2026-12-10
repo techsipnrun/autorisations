@@ -92,6 +92,16 @@
 .fiche-suivi-info .document-avec-apercu > button svg { transform: none !important; scale: 1; }
 
 .fiche-suivi-info [data-tracking-recreate] { margin:0; }
+.fiche-suivi-archive-entete { display:flex; align-items:center; gap:.75rem; flex-basis:100%; min-width:0; }
+.fiche-suivi-archive-entete h3 { margin:0; }
+.fiche-suivi-archive-entete .fiche-suivi-ajouter { margin-left:auto; padding:.25rem .5rem; font-size:.75rem; visibility:hidden; opacity:0; pointer-events:none; }
+.fiche-suivi-info:hover .fiche-suivi-ajouter,
+.fiche-suivi-info:focus-within .fiche-suivi-ajouter { visibility:visible; opacity:1; pointer-events:auto; }
+@media (hover:none) { .fiche-suivi-archive-entete .fiche-suivi-ajouter { visibility:visible; opacity:1; pointer-events:auto; } }
+.fiche-suivi-info .fiche-suivi-icone[data-chemin] { visibility:hidden; opacity:0; pointer-events:none; }
+.fiche-suivi-info:hover .fiche-suivi-icone[data-chemin],
+.fiche-suivi-info:focus-within .fiche-suivi-icone[data-chemin] { visibility:visible; opacity:1; pointer-events:auto; }
+@media (hover:none) { .fiche-suivi-info .fiche-suivi-icone[data-chemin] { visibility:visible; opacity:1; pointer-events:auto; } }
 .fiche-suivi-info .fiche-suivi-recreer { display:inline-flex; align-items:center; justify-content:center; gap:.45rem; width:fit-content; padding:.45rem .75rem; border:1px solid #b9cbb2; border-radius:6px; background:#f1f6ee; color:#354f2c; font:inherit; font-size:.8rem; font-weight:600; line-height:1.3; cursor:pointer; box-shadow:0 1px 2px #25351e0d; transform:none; transition:background-color .15s,border-color .15s; }
 .fiche-suivi-info .fiche-suivi-recreer:hover { background:#e5eedf; border-color:#8fa982; transform:none; }
 .fiche-suivi-info .fiche-suivi-recreer:focus-visible { outline:2px solid #46623c; outline-offset:3px; }

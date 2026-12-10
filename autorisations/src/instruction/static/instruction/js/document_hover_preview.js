@@ -41,6 +41,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     target.append(marker(signature.end));signature.empty=true;
                 }
                 const texts=content ? [...content.getElementsByTagNameNS(ns,'t')] : [];
+                if(item)item.empty=Boolean(placeholder && !['false','0','off'].includes(placeholder.getAttributeNS(ns,'val'))) || !texts.some(text=>text.textContent.trim());
                 if(item && content && !texts.length) {
                     let paragraph=content.getElementsByTagNameNS(ns,'p')[0];
                     const inline=control.parentElement?.localName==='p';
@@ -70,9 +71,9 @@ document.addEventListener("DOMContentLoaded", () => {
         const nonce=crypto.randomUUID().replaceAll('-','');
         const block=popover.closest('.fiche-suivi-info');
         const readonlyControls=JSON.parse(block?.querySelector('#tracking-preview-labels')?.textContent || '[]') || [];
-        const editable=(snapshot?.controls || readonlyControls).map((item,i)=>({...item,start:`AGIDASTART${nonce}X${i}END`,end:`AGIDAEND${nonce}X${i}END`}));
+        const editable=(snapshot?.controls || readonlyControls.filter(item=>item.type!=='IMAGE')).map((item,i)=>({...item,start:`AGIDASTART${nonce}X${i}END`,end:`AGIDAEND${nonce}X${i}END`}));
         const signatures=(block?.dataset.trackingSignatureRoles || '').trim().split(/\s+/).filter(role=>['instructeur','valideur'].includes(role))
-            .map((role,i)=>({role,start:`AGIDASIGNSTART${nonce}X${i}END`,end:`AGIDASIGNEND${nonce}X${i}END`}));
+            .map((role,i)=>({role,required:readonlyControls.some(item=>item.tag===`signature.${role}` && item.required),start:`AGIDASIGNSTART${nonce}X${i}END`,end:`AGIDASIGNEND${nonce}X${i}END`}));
         const frame=document.createElement('iframe');frame.className='document-apercu-contenu';frame.title='Aperçu Word';
         if(hiddenUntilReady)frame.style.visibility='hidden';
         frame.setAttribute('sandbox','allow-same-origin');
@@ -99,12 +100,16 @@ document.addEventListener("DOMContentLoaded", () => {
             const range=doc.createRange();range.setStart(start.node,start.index);range.setEnd(end.node,end.index+signature.end.length);
             const wrapper=doc.createElement('span');wrapper.dataset.signatureRole=signature.role;
             wrapper.style.cssText='position:relative;display:inline-block;max-width:100%;vertical-align:middle';
+            if(signature.required){wrapper.style.outline='1px dashed #c49544';wrapper.style.background='#fff3dd';}
             wrapper.append(range.extractContents());range.insertNode(wrapper);
+            // Conserver les dimensions du cadre Word, masquer uniquement son image indicative.
+            wrapper.querySelectorAll('img,svg,canvas').forEach(image=>{image.style.visibility='hidden';});
+            wrapper.style.minWidth='110px';wrapper.style.minHeight='36px';
             const walker=doc.createTreeWalker(wrapper,NodeFilter.SHOW_TEXT);
             while(walker.nextNode())walker.currentNode.textContent=walker.currentNode.textContent.replace(signature.start,'').replace(signature.end,'');
             const action=doc.createElement('span');action.dataset.signatureAction='';
             action.style.cssText='position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:4px';
-            const button=(label,fn)=>{const b=doc.createElement('button');b.type='button';b.textContent=label;b.style.cssText='border:1px solid #89a78b;border-radius:4px;background:#f5faf1;color:#245a31;padding:4px 8px;cursor:pointer;font:12px Arial,sans-serif;line-height:1.2';if(label==='Annuler'){b.style.background='#fff0ed';b.style.borderColor='#e3b4ad';b.style.color='#9b4138';}b.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();fn();});return b;};
+            const button=(label,fn)=>{const b=doc.createElement('button');b.type='button';b.textContent=label;b.style.cssText='border:1px solid #89a78b;border-radius:4px;background:#f5faf1;color:#245a31;padding:4px 8px;cursor:pointer;font:12px Arial,sans-serif;line-height:1.2';if(label==='Signer'){b.style.background='#fff0e5';b.style.borderColor='#dca17e';b.style.color='#a34426';}if(label==='Annuler'){b.style.background='#fff0ed';b.style.borderColor='#e3b4ad';b.style.color='#9b4138';}b.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();fn();});return b;};
             const initial=()=>action.replaceChildren(button('Signer',()=>{
                 action.replaceChildren(button('Valider',()=>block.dispatchEvent(new CustomEvent('tracking-sign-request',{bubbles:true,detail:{role:signature.role}}))),button('Annuler',initial));
             }));
@@ -152,16 +157,20 @@ document.addEventListener("DOMContentLoaded", () => {
                 control.append(range.extractContents());range.insertNode(control);
                 const walker=doc.createTreeWalker(control,NodeFilter.SHOW_TEXT);
                 while(walker.nextNode()) walker.currentNode.textContent=walker.currentNode.textContent.replace(item.start,'').replace(item.end,'');
-                if(!snapshot)continue;
+                if(!snapshot){
+                    if(item.required && item.empty){control.classList.add('tracking-required-empty');control.textContent=control.textContent.replace(/\s+/g,' ').trim();}
+                    continue;
+                }
                 if(!item.value.trim()) control.textContent=(item.placeholder || '').replace(/\s+/g,' ').trim();
                 control.tabIndex=0; control.setAttribute('role','button');control.title=item.label;
                 control.classList.toggle('is-empty',!item.value.trim());
+                if(item.required)control.dataset.required='true';
                 if(!item.value.trim() && ['libre.description_enjeux','libre.description_mesures'].includes(item.tag)){
                     control.dataset.expandedEmpty='true';
                 }
                 }
             }
-            const style=doc.createElement('style');style.textContent='[data-tracking-control]{display:inline-block;box-sizing:border-box;max-width:100%;vertical-align:baseline;line-height:normal;background:transparent;border:1px dashed transparent;padding:1px 3px;cursor:pointer;border-radius:2px;overflow-wrap:anywhere;white-space:pre-wrap;word-break:normal}[data-tracking-control] span{white-space:pre-wrap!important;overflow-wrap:anywhere}[data-tracking-control]:focus-visible{outline:2px solid #006131;outline-offset:-2px}[data-tracking-control].is-changed{background:#fff0bd}[data-tracking-control].is-empty{background:transparent;border-color:transparent;min-width:min(10.5em,100%);min-height:1.5em;padding:2px 4px;white-space:nowrap;overflow:clip}[data-tracking-control]:hover,[data-tracking-control]:focus-visible,[data-tracking-control].is-changed{background:#e8f1d9;border-color:#7e9c60}[data-tracking-control].is-empty:hover,[data-tracking-control].is-empty:focus-visible{background:#fff3dd;border-color:#c49544}[data-tracking-control].is-empty:empty::before{content:"\\00a0";visibility:hidden}';doc.head.append(style);
+            const style=doc.createElement('style');style.textContent='[data-tracking-control]{display:inline-block;box-sizing:border-box;max-width:100%;vertical-align:text-top;line-height:normal;background:transparent;border:1px dashed transparent;padding:1px 3px;cursor:pointer;border-radius:2px;overflow-wrap:anywhere;white-space:pre-wrap;word-break:normal}[data-tracking-control] span{white-space:pre-wrap!important;overflow-wrap:anywhere}[data-tracking-control]:focus-visible{outline:2px solid #006131;outline-offset:-2px}[data-tracking-control].is-changed{background:#fff0bd}[data-tracking-control].is-empty{background:transparent;border-color:transparent;min-width:min(10.5em,100%);min-height:1.5em;padding:2px 4px;white-space:nowrap;overflow:clip}[data-tracking-control]:hover,[data-tracking-control]:focus-visible,[data-tracking-control].is-changed{background:#e8f1d9;border-color:#7e9c60}[data-tracking-control].is-empty:hover,[data-tracking-control].is-empty:focus-visible{background:#fff3dd;border-color:#c49544}[data-tracking-control].is-empty:empty::before{content:"\\00a0";visibility:hidden}';style.textContent+='[data-tracking-control].is-empty[data-required="true"],.tracking-required-empty{display:inline-block;box-sizing:border-box;max-width:100%;vertical-align:text-top;background:#fff3dd;border:1px dashed #c49544;border-radius:2px;min-width:min(10.5em,100%);min-height:1.5em;padding:2px 4px;line-height:normal;white-space:nowrap;overflow:clip}.tracking-required-empty:empty::before{content:"\\00a0";visibility:hidden}';doc.head.append(style);
         }
         // Agrandir dans la place existante, sans pousser les bordures du tableau.
         for(const control of host.querySelectorAll('[data-expanded-empty]')){
@@ -212,7 +221,7 @@ document.addEventListener("DOMContentLoaded", () => {
             for(const match of text.textContent.matchAll(pattern)) {
                 fragment.append(text.textContent.slice(offset,match.index));
                 const path=frame.contentDocument.createElement('span');path.textContent=match[0];
-                path.style.cssText='display:inline-block;max-width:100%;overflow-wrap:anywhere;word-break:normal;vertical-align:baseline';
+                path.style.cssText='display:inline-block;max-width:100%;overflow-wrap:anywhere;word-break:normal;vertical-align:text-top';
                 path.style.font=frame.contentWindow.getComputedStyle(text.parentElement).font;
                 fragment.append(path);offset=match.index+match[0].length;
             }
@@ -411,7 +420,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     let frame=await renderWord(previewUrl,popover,initialSnapshot,persistent || Boolean(view));
                     if(view?.zoom)frame.dataset.previewZoom=view.zoom;
                     if(persistent) {
-                        if(!window.createTrackingDocxEditor) await loadScript(new URL('tracking_docx_editor.js?v=18',script.src).href);
+                        if(!window.createTrackingDocxEditor) await loadScript(new URL('tracking_docx_editor.js?v=20',script.src).href);
                         popover.querySelectorAll('.tracking-editor-toolbar,.tracking-editor-status').forEach(element=>element.remove());
                         container.trackingEditor=window.createTrackingDocxEditor({container,popover,frame,
                             render:snapshot=>renderWord(previewUrl,popover,snapshot),close:()=>closePreview(container),initialSnapshot,initialError});

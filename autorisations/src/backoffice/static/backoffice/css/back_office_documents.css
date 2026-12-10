@@ -235,3 +235,15 @@
 
 [data-tags-toolbar] select { color:#63756a; }
 [data-tags-toolbar] select:has(option:checked:not([value=""])),[data-tags-toolbar] select option { color:#111; }
+
+/* Obligation PDF : commande directe dans les cartes de tags. */
+.bo-documents [data-tags-list] .bo-documents-card{position:relative}
+.bo-tag-card-link{display:flex;flex-direction:column;gap:.45rem;color:inherit;text-decoration:none}
+.bo-tag-card-link::after{content:"";position:absolute;inset:0;border-radius:10px}
+.bo-tag-card-link:focus-visible::after{outline:2px solid #387547;outline-offset:2px}
+.bo-documents .bo-tag-required-chip{position:relative;z-index:1;align-self:flex-start;border:1px solid #d5ddd4;border-radius:999px;padding:.2rem .55rem;background:#f3f5f2;color:#596455;font:inherit;font-size:.75rem;line-height:1.35;cursor:pointer}
+.bo-documents .bo-tag-required-chip.is-required{background:#e8f2e4;border-color:#95b58d;color:#2c6234}
+.bo-documents .bo-tag-required-chip:hover{filter:brightness(.97)}
+.bo-documents .bo-tag-required-chip:disabled{opacity:.55;cursor:wait}
+.bo-documents [data-tags-list] .bo-documents-card{transition:background-color .15s ease}
+.bo-documents [data-tags-list] .bo-documents-card:hover{background:#f8faf7}

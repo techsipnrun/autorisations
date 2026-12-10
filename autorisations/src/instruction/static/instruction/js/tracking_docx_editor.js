@@ -165,6 +165,7 @@ window.createTrackingDocxEditor = ({container,popover,frame,render,close,initial
                     showLoading('Actualisation de la fiche de suivi en cours…');await new Promise(resolve=>setTimeout(resolve,1000));}
             }
             saved=true;
+            container.closest('.fiche-suivi-info').dispatchEvent(new CustomEvent('tracking-edits-saved',{bubbles:true}));
             for(const key of Object.keys(changes)) delete changes[key];editing=false;snapshot=null;
             status.textContent='';
             snapshot=await request({action:'open'});frame=await redraw(snapshot);editing=true;bindFields();

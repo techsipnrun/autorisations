@@ -59,7 +59,7 @@ class TrackingDocxEditorTests(SimpleTestCase):
             const body=JSON.parse(options.body);
             if(locked && body.action!=='open')return Response.json({{error:'Word ouvert'}},{{status:423}});
             if(body.action==='save'){{if(syncWaits++<2)return Response.json({{error:'Synchronization',code:'tracking_busy'}},{{status:409}});saves++;if(body.changes['word/document.xml#123']!=='Texte manuel')throw Error('Wrong occurrence');return Response.json({{ok:true}});}}
-            return Response.json({{docx:encoded,version:'hash',generation:1,controls:[{{key:'word/document.xml#123',label:'Commentaire du projet',type:'text',value:'',placeholder:'Cliquez ici',choices:[]}}]}});
+            return Response.json({{docx:encoded,version:'hash',generation:1,controls:[{{key:'word/document.xml#123',label:'Commentaire du projet',type:'text',required:true,value:'',placeholder:'Cliquez ici',choices:[]}}]}});
         }};</script>'''
         html+='<script>'+ (js/'tracking_docx_editor.js').read_text(encoding='utf-8')+'</script>'
         html+=f'''<script data-jszip-url="{(vendor/'jszip-3.10.2.min.js').as_uri()}" data-docx-url="{(vendor/'docx-preview-0.4.1.min.js').as_uri()}">'''+(js/'document_hover_preview.js').read_text(encoding='utf-8')+'</script>'
@@ -85,6 +85,12 @@ class TrackingDocxEditorTests(SimpleTestCase):
                 if(Math.abs(Number(host.style.zoom)-originalZoom)>.001)throw Error('Zoom did not reset '+originalZoom+' -> '+host.style.zoom+' frame '+host.ownerDocument.defaultView.frameElement.dataset.previewZoom);
                 const previewDoc=document.querySelector('iframe').contentDocument;
                 if(!previewDoc.querySelector('[title="Commentaire du projet"]'))throw Error('Missing readable label in preview');
+                const mandatory=previewDoc.querySelector('[data-tracking-control].is-empty[data-required="true"]');
+                if(!mandatory || previewDoc.defaultView.getComputedStyle(mandatory).borderTopStyle!=='dashed')throw Error('Required empty control hidden without hover');
+                const multilineField=previewDoc.querySelector('[data-tracking-control]');
+                const originalContent=multilineField.textContent;multilineField.textContent='Premiere ligne\\nDeuxieme ligne';
+                if(previewDoc.defaultView.getComputedStyle(multilineField).verticalAlign!=='text-top')throw Error('Multiline control uses last-line baseline');
+                multilineField.textContent=originalContent;
                 const signature=previewDoc.querySelector('[data-signature-role="instructeur"]');
                 if(!signature)throw Error('Missing signature button on empty image');
                 if(previewDoc.querySelector('[data-signature-role="valideur"]'))throw Error('Signature offered over existing image');

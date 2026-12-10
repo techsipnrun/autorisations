@@ -1,4 +1,5 @@
 {% load static group_tags %}
+                <link rel="stylesheet" href="{% static 'instruction/css/tracking_pdf_export.css' %}?v=4">
                 {% if fiche_suivi_info %}
                     <div class="groupe-instructeur-info fiche-suivi-info" data-tracking-can-edit="{{ request.user|est_concerné_par_le_dossier:dossier|yesno:'true,false' }}" data-tracking-loading-url="{% static 'document_generation/img/loading.gif' %}" data-tracking-sign-url="{% url 'document_generation:sign_tracking' num_dossier=dossier.numero %}" data-tracking-signature-roles="{% for signature in fiche_suivi_info.signatures %}{% if signature.peut_signer %}{{ signature.role }} {% endif %}{% endfor %}" data-tracking-edit-url="{% url 'document_generation:edit_tracking_controls' num_dossier=dossier.numero %}" data-tracking-refresh-url="{% url 'document_generation:check_tracking_refresh' num_dossier=dossier.numero %}">
                         <h3>Fiche de suivi</h3>
@@ -9,7 +10,7 @@
                         {% else %}
                         <div class="fiche-suivi-document-row">
                             <img src="{% static fiche_suivi_info.icone %}" alt="" width="20" height="20">
-                            {% include 'instruction/refacto/file_hover_preview.html' with fichier_emplacement=fiche_suivi_info.emplacement fichier_titre=fiche_suivi_info.nom download_icon_only=True preview_first=True tracking_replace=fiche_suivi_info.peut_remplacer copy_path=fiche_suivi_info.chemin %}
+                            {% include 'instruction/refacto/file_hover_preview.html' with fichier_emplacement=fiche_suivi_info.emplacement fichier_titre=fiche_suivi_info.nom download_icon_only=True preview_first=True tracking_replace=fiche_suivi_info.peut_remplacer copy_path=fiche_suivi_info.chemin tracking_export=fiche_suivi_info.actualisable %}
                         </div>
                         {% if fiche_suivi_info.signatures %}
                         <div class="fiche-suivi-signatures">
@@ -34,6 +35,32 @@
                                     <button type="submit" class="fiche-suivi-form-confirmer">Remplacer le PDF</button>
                                 </div>
                             </form>
+                        {% endif %}
+                        {% if fiche_suivi_info.actualisable %}
+                        <div data-tracking-export-url="{% url 'document_generation:export_tracking_pdf' num_dossier=dossier.numero %}">
+                            {% csrf_token %}<p class="tracking-export-status" data-tracking-export-status role="status" aria-live="polite"></p>
+                        </div>
+                        {% endif %}
+                    </div>
+                {% elif fiche_suivi_archive_sans_pdf %}
+                    <div class="groupe-instructeur-info fiche-suivi-info">
+                        <div class="fiche-suivi-archive-entete">
+                            <h3>Fiche de suivi</h3>
+                            {% if fiche_suivi_peut_deposer %}
+                            <button type="button" class="fiche-suivi-recreer fiche-suivi-ajouter" aria-controls="fiche-suivi-archive-form" aria-expanded="false" onclick="const form=this.closest('.fiche-suivi-info').querySelector('#fiche-suivi-archive-form'); form.hidden=!form.hidden; this.setAttribute('aria-expanded',String(!form.hidden))">Ajouter une fiche signée</button>
+                            {% endif %}
+                        </div>
+                        <p>Aucune fiche de suivi PDF signée.</p>
+                        {% if fiche_suivi_peut_deposer %}
+                        <form id="fiche-suivi-archive-form" class="fiche-suivi-remplacement-form" method="post" enctype="multipart/form-data" action="{% url 'document_generation:replace_tracking_pdf' num_dossier=dossier.numero %}" hidden>
+                            {% csrf_token %}
+                            <label class="fiche-suivi-form-titre" for="fiche-suivi-archive-pdf">Fiche de suivi signée (PDF)</label>
+                            <input id="fiche-suivi-archive-pdf" type="file" name="fiche_suivi_signee" accept=".pdf,application/pdf" required>
+                            <div class="fiche-suivi-form-actions">
+                                <button type="button" class="fiche-suivi-form-annuler" onclick="this.closest('form').hidden=true; this.closest('.fiche-suivi-info').querySelector('.fiche-suivi-ajouter').setAttribute('aria-expanded','false')">Annuler</button>
+                                <button type="submit" class="fiche-suivi-form-confirmer">Ajouter le PDF</button>
+                            </div>
+                        </form>
                         {% endif %}
                     </div>
                 {% elif fiche_suivi_pending %}

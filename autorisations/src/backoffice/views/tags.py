@@ -36,7 +36,7 @@ def catalogue(request):
         rows = []
         for tag in DocumentTag.objects.all():
             info = AGIDA_PROPERTIES.get(tag.source_propriete)
-            rows.append({'id': tag.pk, 'code': tag.code, 'libelle': tag.libelle,
+            rows.append({'id': tag.pk, 'code': tag.code, 'libelle': tag.libelle, 'obligatoire':tag.obligatoire,
                 'source': tag.source, 'traitement': tag.traitement,
                 'correspondances': tag_mappings(tag) if tag.source == 'FORMULAIRE' else [],
                 'source_propriete': tag.source_propriete,
@@ -49,7 +49,7 @@ def catalogue(request):
             {'code': code, 'nom': info.label, 'categorie': info.category, 'description': info.description}
             for code, info in AGIDA_PROPERTIES.items() if info.tag_compatible]})
     except (OperationalError, ProgrammingError):
-        return JsonResponse({'erreur': 'Catalogue inaccessible : exécuter les scripts jusqu’à 0044 puis 0099_droits_role_django.sql.'}, status=503)
+        return JsonResponse({'erreur': 'Catalogue inaccessible : exécuter les scripts jusqu’à 0046 puis 0099_droits_role_django.sql.'}, status=503)
 
 
 def correspondances_valides(raw, traitement='date_periode'):
@@ -96,6 +96,7 @@ def enregistrer(request, tag_id=None):
             if not tag_id:
                 tag.code = request.POST.get('code', '').strip()
             tag.libelle = request.POST.get('libelle', '').strip()
+            tag.obligatoire = True if request.POST.get('obligatoire') == 'on' else None
             tag.source = request.POST.get('source', tag.source)
             tag.traitement = request.POST.get('traitement', 'date_periode') if tag.source == 'FORMULAIRE' else ''
             tag.source_propriete = (request.POST.get('source_propriete', '').strip() or None) if tag.source == 'AGIDA' else None
@@ -119,7 +120,24 @@ def enregistrer(request, tag_id=None):
     except IntegrityError:
         return JsonResponse({'erreur': 'Ce nom de tag ou cette information AGIDA est deja utilise par un autre tag.'}, status=400)
     except (OperationalError, ProgrammingError):
-        return JsonResponse({'erreur': 'Catalogue inaccessible : vérifier les scripts jusqu’à 0044 et les droits 0099.'}, status=503)
+        return JsonResponse({'erreur': 'Catalogue inaccessible : vérifier les scripts jusqu’à 0046 et les droits 0099.'}, status=503)
+
+
+@login_required
+@require_POST
+def obligation(request, tag_id):
+    verifier_acces(request)
+    value = request.POST.get('obligatoire')
+    if value not in ('on', ''):
+        return JsonResponse({'erreur':'Valeur obligatoire invalide.'}, status=400)
+    try:
+        with transaction.atomic():
+            tag = get_object_or_404(DocumentTag.objects.select_for_update(), pk=tag_id)
+            tag.obligatoire = True if value == 'on' else None
+            tag.save(update_fields=['obligatoire'])
+    except (OperationalError, ProgrammingError):
+        return JsonResponse({'erreur':'Modification impossible : vérifiez le schéma 0046 et les droits 0099.'}, status=503)
+    return JsonResponse({'obligatoire':tag.obligatoire})
 
 
 @login_required
@@ -139,4 +157,4 @@ def supprimer(request, tag_id):
         return JsonResponse({'ok': True})
     except (OperationalError, ProgrammingError):
         logger.exception('Suppression de tag impossible id=%s', tag_id)
-        return JsonResponse({'erreur': 'Catalogue inaccessible : vérifier les scripts jusqu’à 0044 et les droits 0099.'}, status=503)
+        return JsonResponse({'erreur': 'Catalogue inaccessible : vérifier les scripts jusqu’à 0046 et les droits 0099.'}, status=503)

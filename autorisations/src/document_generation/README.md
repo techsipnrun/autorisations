@@ -1707,3 +1707,45 @@ Les valeurs hors catalogue sont refusees. Les conditions et le caractere
 obligatoire du lien template-balise restent applicables. Retirer/renommer un
 choix invalide les anciennes selections correspondantes : les corriger a la
 prochaine ouverture du formulaire.
+# Export PDF de la fiche de suivi
+
+Prerequis : appliquer `sql/generation_doc/0046_tags_obligatoires_exports_pdf.sql`
+apres 0045, puis 0099 avec BDD_USER. Les tables restent gerees par les scripts SQL.
+
+Dans Back-office > Documents > Tags, la case « Obligatoire pour l’export PDF »
+enregistre TRUE ; decochee, elle enregistre NULL. Aucun tag n’est rendu obligatoire
+automatiquement. Seuls les tags presents ou attendus dans le modele de la fiche
+sont controles. Chaque occurrence doit etre remplie : indications Word, dates
+invalides, espaces et images indicatives ne comptent pas.
+
+L’icone PDF apparait au survol du bloc Fiche de suivi (ou au clavier). Son titre
+liste les libelles manquants. Le serveur reverifie les obligations lors de la
+confirmation, apres synchronisation ciblee et avant publication. Le dialogue
+annonce les PDF encore presents dans Work dont le nom correspond a cette fiche,
+y compris les exports de test anterieurs a la tracabilite BDD.
+
+L’export reserve une ligne partagee entre tous les utilisateurs, puis demarre
+un traitement de fond. La page interroge son etat ; la trace BDD persiste apres
+rechargement, mais les messages de resultat ne sont pas rejoues sur une nouvelle
+page. Un export encore en cours reste suivi. Le processus ne conserve pas de
+verrou NAS pendant la conversion.
+Un changement du Word ou de sa generation pendant le traitement interdit la
+publication d’un PDF obsolete. Les changements sur les tags obligatoires sont
+egalement reverifies. Aucune saisie ni aucun fichier existant ne sont ecrases.
+Les PDF exportes restent dans Work et n’entrent pas dans l’historique des actes
+manuels ni dans le cycle du PDF signe final.
+
+La conversion reutilise `PdfPreviewService.convert_docx_to_pdf` : copie locale,
+profil LibreOffice isole, mode sans interface, timeout et verification du PDF.
+Le binaire peut etre renseigne par `LIBREOFFICE_BINARY`. Le moteur fonctionne
+sous Windows et Linux avec LibreOffice et les polices du modele installes.
+Les conditions d’activation DEV de la fiche de suivi restent en vigueur.
+
+Les reservations encore actives apres dix minutes sont cloturees : si le PDF
+publie correspond a l’empreinte journalisee, l’export est confirme ; sinon une
+erreur invite a verifier Work avant de relancer. Les travaux en attente sont
+repris lors de la consultation ou par une tache planifiee :
+
+```console
+python manage.py exporter_fiches_suivi_pdf
+```

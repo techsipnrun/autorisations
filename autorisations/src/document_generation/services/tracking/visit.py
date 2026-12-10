@@ -43,6 +43,10 @@ def refresh_on_visit(numero):
                 if row.statut == FicheSuivi.Statut.SYNCHRONISE:
                     request_sync(dossier.pk, existing_only=True)
             else:
+                # La consultation ne doit pas créer rétroactivement une fiche
+                # sur un dossier dont l'instruction a déjà commencé.
+                if dossier.id_etape_dossier.etape not in ('À affecter', 'En pré-instruction'):
+                    return
                 request_sync(dossier.pk)
             transaction.on_commit(lambda: launch(numero), robust=True)
     except Exception:
