@@ -11,6 +11,44 @@ from document_generation.services.catalogue_sources import (
 
 
 class PropertyCategoryTests(SimpleTestCase):
+    def test_service_raccourci_uses_assigned_team_and_handles_absences(self):
+        resolve = AVAILABLE_PROPERTIES['dossier.service_raccourci']
+        source = self.source()
+        source.dossier.id_groupeinstructeur = None
+        self.assertIsNone(resolve(source))
+        source.dossier.id_groupeinstructeur = SimpleNamespace(id_equipe=None)
+        self.assertIsNone(resolve(source))
+        for value, expected in [('AD','AD'), (' PN ','PN'), (None,None), (' ',None)]:
+            source.dossier.id_groupeinstructeur.id_equipe = SimpleNamespace(raccourci_nom=value)
+            self.assertEqual(resolve(source), expected)
+
+    def test_derniers_complements_exige_demande_et_depot(self):
+        from document_generation.services.sources import providers
+        source = self.source()
+        source.historique_dates = []
+        with patch.object(providers.DossierChamp, 'objects') as fields:
+            self.assertIsNone(AVAILABLE_PROPERTIES['date.reception_derniers_complements'](source))
+            source.historique_dates = [('Demande de compléments', datetime(2026, 1, 3, tzinfo=dt_timezone.utc))]
+            self.assertIsNone(AVAILABLE_PROPERTIES['date.reception_derniers_complements'](source))
+            fields.filter.assert_not_called()
+
+    def test_derniers_complements_recherche_derniere_saisie_apres_demande_et_depot(self):
+        from document_generation.services.sources import providers
+        source = self.source()
+        depot = datetime(2026, 1, 2, tzinfo=dt_timezone.utc)
+        demande = datetime(2026, 1, 3, tzinfo=dt_timezone.utc)
+        source.dossier.date_depot = depot
+        source.historique_dates = [('Demande de compléments', demande),
+            ('Demande de compléments', datetime(2026, 1, 10, tzinfo=dt_timezone.utc))]
+        with patch.object(providers.DossierChamp, 'objects') as fields:
+            query = fields.filter.return_value.exclude.return_value.order_by.return_value
+            query.values_list.return_value.first.return_value = datetime(2026, 1, 5, tzinfo=dt_timezone.utc)
+            self.assertEqual(AVAILABLE_PROPERTIES['date.reception_derniers_complements'](source), '05/01/2026')
+            fields.filter.assert_called_once_with(id_dossier=source.dossier, date_saisie__gt=demande)
+            fields.filter.return_value.exclude.return_value.order_by.assert_called_once_with('-date_saisie', '-pk')
+            query.values_list.return_value.first.return_value = None
+            self.assertIsNone(AVAILABLE_PROPERTIES['date.reception_derniers_complements'](source))
+
     def test_demande_complements_zero_une_ou_plusieurs(self):
         from document_generation.services.docx_renderer import format_word_value
         source=self.source()
@@ -62,3 +100,20 @@ class PropertyCategoryTests(SimpleTestCase):
         source.demandeur_intermediaire=SimpleNamespace(prenom=' Louis ',nom=' Calu ',raison_sociale=' ',organisation=' Association ')
         self.assertEqual(AVAILABLE_PROPERTIES['demandeur_intermediaire.prenom_nom'](source),'Louis CALU')
         self.assertEqual(AVAILABLE_PROPERTIES['demandeur_intermediaire.raison_sociale'](source),'Association')
+
+    def test_preinstruction_retient_premier_passage_date_et_accepte_absence(self):
+        from document_generation.services.sources.catalogue_sources import AGIDA_PROPERTIES
+        code = 'date.premier_passage_preinstruction'
+        source = self.source()
+        source.historique_dates = []
+        self.assertIsNone(AVAILABLE_PROPERTIES[code](source))
+        source.historique_dates = [
+            ('Passage en pré-instruction', None),
+            ('Passage en instruction', datetime(2026, 1, 1, tzinfo=dt_timezone.utc)),
+            ('Passage en pré-instruction', datetime(2026, 2, 5, tzinfo=dt_timezone.utc)),
+            ('Passage en pré-instruction', datetime(2026, 1, 2, tzinfo=dt_timezone.utc)),
+        ]
+        self.assertEqual(AVAILABLE_PROPERTIES[code](source), '02/01/2026')
+        self.assertEqual(PROPERTY_CATEGORIES[code], 'Date')
+        self.assertTrue(AGIDA_PROPERTIES[code].tag_compatible)
+        self.assertTrue(PROPERTY_DESCRIPTIONS[code])

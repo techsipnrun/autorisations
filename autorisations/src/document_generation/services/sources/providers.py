@@ -8,7 +8,7 @@ import re
 import unicodedata
 from django.db.models import Q
 from django.utils import timezone
-from autorisations.models.models_instruction import DossierAction
+from autorisations.models.models_instruction import DossierAction, DossierChamp
 
 from autorisations.models.models_utilisateurs import ContactExterne
 from autorisations.models.models_utilisateurs import DossierInstructeur, DossierValideur
@@ -61,7 +61,7 @@ class ResolutionSource:
     @cached_property
     def historique_dates(self):
         return list(DossierAction.objects.filter(id_dossier=self.dossier,
-            id_action__action__in=['Passage en instruction', 'Repassage en instruction', 'Demande de compléments']
+            id_action__action__in=['Passage en pré-instruction', 'Passage en instruction', 'Repassage en instruction', 'Demande de compléments']
         ).order_by('date', 'pk').values_list('id_action__action', 'date'))
 
     @cached_property
@@ -207,6 +207,26 @@ def annee_provider(decalage):
     return lambda source: source.annee_courante + decalage
 
 
+def date_preinstruction(source):
+    return min((date for action, date in source.historique_dates
+                if action == 'Passage en pré-instruction' and date is not None), default=None)
+
+
+def date_reception_derniers_complements(source):
+    depot = source.dossier.date_depot
+    demandes = [date for action, date in source.historique_dates
+                if action == 'Demande de compléments' and date is not None]
+    if depot is None or not demandes:
+        return None
+    # Garder la dernière réception connue même si une nouvelle demande est
+    # encore sans réponse. Les saisies antérieures à toute demande sont exclues.
+    return DossierChamp.objects.filter(id_dossier=source.dossier,
+        date_saisie__gt=max(depot, min(demandes))) \
+        .exclude(id_champ__id_champ_type__type__in=['header_section', 'explication']) \
+        .order_by('-date_saisie', '-pk') \
+        .values_list('date_saisie', flat=True).first()
+
+
 def date_instruction(source, dernier=False, apres_complements=False):
     history = source.historique_dates
     demandes = [date for action, date in history if action == 'Demande de compléments' and date]
@@ -258,6 +278,12 @@ def dossier_nom(source):
 def dossier_equipe(source):
     equipe = source.dossier.id_groupeinstructeur.id_equipe
     return texte_normalise(equipe.nom) if equipe else None
+
+
+def dossier_service_raccourci(source):
+    groupe = source.dossier.id_groupeinstructeur
+    equipe = groupe.id_equipe if groupe else None
+    return texte_normalise(equipe.raccourci_nom) if equipe else None
 
 
 

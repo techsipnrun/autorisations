@@ -228,6 +228,11 @@ def dossiers_action_a_faire(dossiers, obj_instructeur):
     en fonction de son rôle implicite selon l'étape du dossier.
     """
     dossiers_a_traiter_ids = set()
+    from instruction.utils.complements_attention import dossiers_complements_a_traiter
+    dossiers = list(dossiers)
+    complements_ids = dossiers_complements_a_traiter([
+        dossier.pk for dossier in dossiers
+        if dossier.id_etape_dossier and dossier.id_etape_dossier.etape == 'En attente de compléments'])
 
     # POUR LE MOMENT ON EXCLU MANIFESTATIONS SPORTIVES
     # dossiers = dossiers.exclude(id_demarche__type="Manifestations sportives")
@@ -237,6 +242,10 @@ def dossiers_action_a_faire(dossiers, obj_instructeur):
 
         # Vérifications par rôle
         est_instructeur = DossierInstructeur.objects.filter(id_dossier=dossier, id_instructeur=obj_instructeur).exists()
+        if etape == 'En attente de compléments':
+            if est_instructeur and dossier.pk in complements_ids:
+                dossiers_a_traiter_ids.add(dossier.pk)
+            continue
         est_valideur = DossierValideur.objects.filter(id_dossier=dossier, id_instructeur=obj_instructeur).exists()
         est_relecteur_qualite = DossierRelecteurQualite.objects.filter(id_dossier=dossier, id_instructeur=obj_instructeur).exists()
         est_relecteur = DossierRelecteur.objects.filter(id_dossier=dossier, id_instructeur=obj_instructeur).exists()

@@ -1,5 +1,20 @@
 // Regroupe le code JS mutualisable pour preinstruction_dossier.html et instruction_dosier.html
 document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.formulaire-manif-orphelin-reception').forEach(form => {
+        const title=form.querySelector('.dossier-form-header > h1');
+        const menu=form.querySelector('.dossier-actions-menu');
+        if(!title || !menu)return;
+        const align=()=>{
+            // Réserver la hauteur réelle du menu, y compris si ses libellés se replient.
+            const space=Math.max(0,menu.getBoundingClientRect().bottom-title.getBoundingClientRect().top+12);
+            title.style.paddingTop=space+'px';
+        };
+        new ResizeObserver(align).observe(menu);
+        window.addEventListener('resize',align);
+        align();
+    });
+});
+document.addEventListener('DOMContentLoaded', () => {
     let fiche = document.querySelector('[data-tracking-refresh-url]');
     if (!fiche) return;
     let stopped = false;

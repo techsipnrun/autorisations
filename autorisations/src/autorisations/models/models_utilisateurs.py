@@ -216,6 +216,7 @@ class DestinataireNotification(models.Model):
 class Equipe(models.Model):
     id = models.AutoField(primary_key=True)
     nom = models.CharField(max_length=100, unique=True)
+    raccourci_nom = models.CharField(max_length=100, null=True, blank=True)
 
     class Meta:
         managed = False

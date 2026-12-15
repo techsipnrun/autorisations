@@ -329,10 +329,14 @@ def dossier_manif_sportive_sans_ds(request, numero):
     types_contacts = TypeContactExterne.objects.all()
 
     DM_API_URL = os.getenv('DM_API_URL')
+    from instruction.utils.utilisateurs_utils import get_choix_destinataires_notification
 
     
 
     return render(request, 'instruction/dossier_manif_sportive_sans_ds.html', {
+        'notification_dm_allowed': user_est_autorise_a_agir_reception_manif_sportive(request.user, doss_manif_sportive),
+        'agents_notification': get_choix_destinataires_notification(),
+        'auteur_notification': request.user.get_full_name().strip() or request.user.email,
         "doss_manif_sportive": doss_manif_sportive,
         "notes": notes,
         "instructeur_connecte": instructeur_connecte,

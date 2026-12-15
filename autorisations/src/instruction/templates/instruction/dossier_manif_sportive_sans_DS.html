@@ -24,9 +24,10 @@
     <script src="https://unpkg.com/leaflet.browser.print/dist/leaflet.browser.print.min.js"></script>
 
     <!-- CSS -->
-    <link rel="stylesheet" href="{% static 'instruction/css/dossier.css' %}?v=31">
+    <link rel="stylesheet" href="{% static 'instruction/css/dossier.css' %}?v=34">
     <link rel="stylesheet" href="{% static 'instruction/css/dossier_manif_sportive_sans_ds.css' %}?v=12">
     <link rel="stylesheet" href="{% static 'instruction/css/dossier_manif_sportive.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'instruction/css/dossier_actions_menu.css' %}?v=8">
     <link rel="stylesheet" href="{% static 'instruction/css/pois.css' %}">
     <link rel="stylesheet" href="{% static 'instruction/carto/picto-vtm-img.css' %}">
 
@@ -35,7 +36,7 @@
     <script src="{% static 'instruction/js/copie_chemin.js' %}"></script>
 
     <!-- Pour le menu déroulant des étapes -->
-    <script src="{% static 'instruction/js/dossier_commun.js' %}?v=21"></script>
+    <script src="{% static 'instruction/js/dossier_commun.js' %}?v=22"></script>
     <script src="{% static 'instruction/js/document_hover_preview.js' %}?v=53" data-jszip-url="{% static 'document_generation/vendor/jszip-3.10.2.min.js' %}" data-docx-url="{% static 'document_generation/vendor/docx-preview-0.4.1.min.js' %}"></script>
 
     <!-- Partager par mail -->
@@ -56,11 +57,14 @@
         <div class="formulaire_dm formulaire-dm-details">
             
             <!-- Copier le chemin d'accès du dossier -->
+            <nav class="dossier-actions-menu dossier-actions-menu-dm" aria-label="Actions du dossier">
             <button type="button" class="btn-copy-dossier" data-path="{{ chemin_complet }}" aria-label="Copier le chemin d'accès du dossier" title="Copier le chemin d'accès du dossier">
                 <img class="icon-default" src="{% static 'instruction/img/copy.png' %}" alt="">
-                <img class="icon-hover" src="{% static 'instruction/img/copy.png' %}" alt="">
+                <span>Copier</span>
                 <span class="copy-feedback" role="status" aria-live="polite">Chemin copié</span>
             </button>
+            {% include 'instruction/refacto/notification_agents_dossier.html' with dossier=doss_manif_sportive action_menu=True notification_dm=True notification_numero=doss_manif_sportive.numero_dossier_declaration_manifestations notification_type='Déclaration Manifestations' %}
+            </nav>
             
             <div class="en_attente_DS">
                 <div class="en_attente_DS_message">

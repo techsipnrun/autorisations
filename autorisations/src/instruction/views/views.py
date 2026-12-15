@@ -45,12 +45,13 @@ loggerDS = logging.getLogger("API_DS")
 
 @login_required
 @require_POST
-def notifier_agents_dossier(request, dossier_id):
-    dossier = get_object_or_404(Dossier, id=dossier_id)
+def notifier_agents_dossier(request, dossier_id, dm=False):
+    dossier = get_object_or_404(DossierManifSportive if dm else Dossier, id=dossier_id)
+    numero = dossier.numero_dossier_declaration_manifestations if dm else dossier.numero
     dossier_path = (request.POST.get("dossier_path") or "").strip()
     if not dossier_path.startswith("/") or dossier_path.startswith("//"):
-        route = "preinstruction_dossier" if dossier.id_etape.etape == "En réception" else "instruction_dossier"
-        parametres = {"numero": dossier.numero} if route == "preinstruction_dossier" else {"num_dossier": dossier.numero}
+        route = 'dossier_manif_sportive_sans_ds' if dm else "preinstruction_dossier" if dossier.id_etape.etape == "En réception" else "instruction_dossier"
+        parametres = {"numero": numero} if dm or route == "preinstruction_dossier" else {"num_dossier": numero}
         dossier_path = reverse(route, kwargs=parametres)
     dossier_url = request.build_absolute_uri(dossier_path)
 
@@ -61,7 +62,9 @@ def notifier_agents_dossier(request, dossier_id):
             status=status,
         )
 
-    if not est_concerne_par_le_dossier(request.user, dossier):
+    from instruction.utils.dm import user_est_autorise_a_agir_reception_manif_sportive
+    allowed = user_est_autorise_a_agir_reception_manif_sportive(request.user, dossier) if dm else est_concerne_par_le_dossier(request.user, dossier)
+    if not allowed:
         return reponse_erreur(
             "Vous n’êtes pas autorisé à notifier des agents sur ce dossier.", 403
         )
@@ -110,7 +113,7 @@ def notifier_agents_dossier(request, dossier_id):
         "body": body,
         "cc": destinataires_copie_metier if NOTIFS_PROD else [],
         "dossier_url": dossier_url,
-        "numero_dossier": dossier.numero,
+        "numero_dossier": numero,
         "destinataires_metier": destinataires_metier,
         "destinataires_copie_metier": destinataires_copie_metier,
         "auteur": auteur or request.user.email,
@@ -118,7 +121,8 @@ def notifier_agents_dossier(request, dossier_id):
 
     try:
         dedupe = compute_dedupe_key(destinataires_envoi, sujet, template_name, context)
-        outbox = create_EmailOutbox(
+        from notifications.service import create_EmailOutbox_DM
+        outbox = (create_EmailOutbox_DM if dm else create_EmailOutbox)(
             destinataires_envoi,
             sujet,
             template_name,
@@ -133,7 +137,7 @@ def notifier_agents_dossier(request, dossier_id):
     except Exception as exc:
         logger.exception(
             "[DOSSIER %s] Échec de notification manuelle par %s.",
-            dossier.numero,
+            numero,
             request.user,
         )
         return reponse_erreur(str(exc), 500)
@@ -143,7 +147,7 @@ def notifier_agents_dossier(request, dossier_id):
 
     logger.info(
         "[DOSSIER %s] Notification manuelle envoyée par %s à %s, copie à %s (EmailOutbox %s).",
-        dossier.numero,
+        numero,
         request.user,
         ", ".join(destinataires_metier),
         ", ".join(destinataires_copie_metier) or "aucun agent",

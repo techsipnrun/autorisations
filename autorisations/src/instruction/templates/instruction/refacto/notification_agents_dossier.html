@@ -1,6 +1,6 @@
 {% load static %}
 {% load group_tags %}
-{% if request.user|est_concerné_par_le_dossier:dossier %}
+{% if notification_dm_allowed or request.user|est_concerné_par_le_dossier:dossier %}
     <div class="notification-agents-wrapper">
         <button type="button" class="btn-notifier-agents" title="Notifier des agents"
                 aria-label="Notifier des agents" aria-expanded="false"
@@ -12,7 +12,7 @@
             <button type="button" class="notification-agents-close" aria-label="Fermer"
                     title="Fermer" onclick="fermerNotificationAgents(this)">×</button>
             <h3>Notifier des agents</h3>
-            <form data-url="{% url 'notifier_agents_dossier' dossier.id %}"
+            <form data-url="{% if notification_dm %}{% url 'notifier_agents_dossier_dm' dossier.id %}{% else %}{% url 'notifier_agents_dossier' dossier.id %}{% endif %}"
                   onsubmit="envoyerNotificationAgents(event, this)">
                 {% csrf_token %}
                 <input type="hidden" name="dossier_path" value="{{ request.path }}">
@@ -67,12 +67,12 @@
                 <label for="notification-subject-{{ dossier.id }}">Objet</label>
                 <input id="notification-subject-{{ dossier.id }}" type="text" name="sujet"
                        class="notification-agents-subject"
-                       value="Notification concernant le dossier n° {{ dossier.numero }}"
+                       value="Notification concernant le dossier n° {% firstof notification_numero dossier.numero %}"
                        maxlength="255" required>
                 <label for="notification-body-{{ dossier.id }}">Message</label>
                 <textarea id="notification-body-{{ dossier.id }}" name="body" rows="8" required>Bonjour,
 
-Je souhaite attirer votre attention sur le dossier n° {{ dossier.numero }} - {{ dossier.id_demarche.type }}.
+Je souhaite attirer votre attention sur le dossier n° {% firstof notification_numero dossier.numero %} - {% firstof notification_type dossier.id_demarche.type %}.
 
 
 Cordialement,

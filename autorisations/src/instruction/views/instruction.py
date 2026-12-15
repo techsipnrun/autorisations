@@ -486,6 +486,9 @@ def _actions_a_faire_ids(dossiers, instructeur):
         ).values_list("id_dossier_id", flat=True)
     )
     non_lus_ids = set(_messages_non_lus_par_dossier(dossier_ids))
+    from instruction.utils.complements_attention import dossiers_complements_a_traiter
+    complements_ids = dossiers_complements_a_traiter([
+        pk for pk, etape, _ in infos if etape == 'En attente de compléments'])
     dossiers_manif_lies_ids = set(
         DossierManifestationLiaison.objects.filter(
             id_dossier_id__in=dossier_ids
@@ -497,6 +500,10 @@ def _actions_a_faire_ids(dossiers, instructeur):
         "Non soumis à autorisation", "Refusé", "Accepté"
     }
     for dossier_id, etape, type_demarche in infos:
+        if etape == 'En attente de compléments':
+            if dossier_id in instructeur_ids and dossier_id in complements_ids:
+                resultat.add(dossier_id)
+            continue
         if (
             dossier_id in relectures_non_faites_ids
             and etape not in etapes_terminales_relecture

@@ -13,11 +13,14 @@ from document_generation.services.sources.providers import (annee_provider, date
                         date_affichee, intermediaire_prenom_nom, intermediaire_raison_sociale)
 from document_generation.services.sources.providers import dossier_demande_complements
 from document_generation.services.sources.providers import dossier_equipe
+from document_generation.services.sources.providers import dossier_service_raccourci
 from document_generation.services.sources.providers import date_reponse_cs
 from document_generation.services.sources.providers import dossier_emplacement, noms_instructeurs, derniere_validation, dernier_envoi_cs, reponse_cs
 from document_generation.services.sources.providers import beneficiaire_identite, dossier_nom_parlant, demarche_delai_instruction, dossier_format_decision, demarche_nom_raccourci, dossier_date_limite_instruction
 from document_generation.services.sources.providers import dernier_envoi_cesc, reponse_cesc
 from document_generation.services.sources.providers import dossier_valide_avant_signature
+from document_generation.services.sources.providers import date_preinstruction
+from document_generation.services.sources.providers import date_reception_derniers_complements
 
 @dataclass(frozen=True)
 class AgidaProperty:
@@ -64,6 +67,16 @@ AGIDA_PROPERTIES = {
         'Date de la réponse du CS',
         'Date de réponse du même dernier avis CS ou BCS que celui retenu pour « Réponse du CS ». Vide si cet avis n’a pas de date de réponse ; aucun repli sur la date d’envoi. Format JJ/MM/AAAA.',
         'Date', lambda s: date_affichee(date_reponse_cs(s)),
+    ),
+    'date.reception_derniers_complements': AgidaProperty(
+        'Date de réception des derniers compléments',
+        'Date de saisie la plus récente des champs du formulaire, postérieure au dépôt et à une demande de compléments. Vide sans demande de compléments ou sans champ modifié après celle-ci. Une nouvelle demande sans réponse conserve la dernière date connue. Format JJ/MM/AAAA.',
+        'Date', lambda s: date_affichee(date_reception_derniers_complements(s)),
+    ),
+    'date.premier_passage_preinstruction': AgidaProperty(
+        'Date du passage en pré-instruction',
+        'Date du premier passage en pré-instruction enregistré dans l’historique du dossier. Vide si aucun passage daté n’est enregistré. Format JJ/MM/AAAA.',
+        'Date', lambda s: date_affichee(date_preinstruction(s)),
     ),
     'date.premier_passage_instruction': AgidaProperty(
         'Date du premier passage en instruction',
@@ -114,6 +127,11 @@ AGIDA_PROPERTIES = {
         'Nom dossier parlant',
         'Valeur du champ « Nom dossier plus parlant » du dossier. Vide si ce champ n’est pas renseigné, sans repli sur le nom habituel ou le nom généré.',
         'Dossier', dossier_nom_parlant,
+    ),
+    'dossier.service_raccourci': AgidaProperty(
+        'Raccourci du nom du service instructeur',
+        'Raccourci du nom de l’équipe rattachée au groupe instructeur du dossier (ex. SAADD : AD, SPPN : PN). Vide sans groupe, sans équipe ou sans raccourci renseigné.',
+        'Dossier', dossier_service_raccourci,
     ),
     'dossier.equipe': AgidaProperty(
         'Service ou secteur qui instruit',

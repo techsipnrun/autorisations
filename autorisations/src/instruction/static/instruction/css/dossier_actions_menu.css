@@ -1,6 +1,10 @@
-.formulaire {
+.formulaire, .formulaire_dm {
     --dossier-actions-width: 8rem;
 }
+.formulaire_dm .dossier-actions-menu-dm { top:1rem; right:1rem; }
+.formulaire-manif-reception { position:relative; }
+.formulaire-manif-reception .dossier-form-header { position:static; }
+.formulaire-manif-reception .dossier-actions-menu { top:1rem; right:1rem; }
 .dossier-form-header {
     position: relative;
     margin: 0 0 4rem;
@@ -15,6 +19,10 @@
     text-align: center;
     align-self: start;
     overflow-wrap: anywhere;
+}
+.formulaire-manif-orphelin-reception .dossier-form-header > h1 {
+    margin: 2rem 0 0;
+    width: 100%;
 }
 .dossier-actions-menu {
     position: absolute;

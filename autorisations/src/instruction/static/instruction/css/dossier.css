@@ -2658,6 +2658,21 @@ textarea[name="note"] {
     flex: 1;
 }
 
+/* Les boutons de liaison restent hors de l'emprise du menu d'actions. */
+.formulaire_dm .en_attente_DS:has(.bloc_liaison_ds),
+.formulaire .en_attente_DS:has(.bloc_liaison_ds) {
+    margin-top: -1rem;
+    padding-right: calc(var(--dossier-actions-width, 8rem) + 1.5rem);
+    box-sizing: border-box;
+}
+@media (max-width: 1000px) {
+    .formulaire_dm .en_attente_DS:has(.bloc_liaison_ds),
+    .formulaire .en_attente_DS:has(.bloc_liaison_ds) {
+        margin-top: 0;
+        padding-right: 0;
+    }
+}
+
 .formulaire_dm .en_attente_DS_message p, .formulaire .en_attente_DS_message p {
     font-style: italic;
     font-size: 1.3rem;
@@ -2702,6 +2717,35 @@ textarea[name="note"] {
 
 .btn-liaison-ds{
   font-size: clamp(0.9rem, 1vw, 1rem);
+}
+
+.formulaire .bloc_liaison_ds .btn-liaison-ds,
+.formulaire_dm .bloc_liaison_ds .btn-liaison-ds {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:.5rem;
+    box-sizing:border-box;
+    max-width:100%;
+    padding:.55rem .85rem;
+    border:1px solid #a9c5b2;
+    border-radius:7px;
+    background:#edf5ef;
+    color:#245d3c;
+    font:600 .85rem/1.35 Arial,sans-serif;
+    text-align:left;
+    white-space:normal;
+    transition:background-color .15s ease,border-color .15s ease;
+}
+.formulaire .bloc_liaison_ds .btn-liaison-ds:hover,
+.formulaire_dm .bloc_liaison_ds .btn-liaison-ds:hover {
+    background:#deece2;
+    border-color:#749e83;
+    transform:none;
+}
+.bloc_liaison_ds .btn-liaison-ds:focus-visible {
+    outline:2px solid #39764f;
+    outline-offset:3px;
 }
 
 /* Le bouton de liaison depuis un dossier DN ne remplit pas tout son bloc. */
