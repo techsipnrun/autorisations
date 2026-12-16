@@ -189,7 +189,7 @@ class TrackingSigningTests(SimpleTestCase):
 
     def test_only_assigned_role_is_allowed_even_for_superuser(self):
         from document_generation.services.tracking import signing
-        user = NS(is_authenticated=True, is_superuser=True, email='user@example.org')
+        user = NS(is_authenticated=True, is_superuser=True, email='user@example.org', _instruction_group_names_cache=set())
         with patch.object(signing.Instructeur.objects, 'filter') as people, \
              patch.object(signing.DossierInstructeur.objects, 'filter') as assigned:
             signer = NS(pk=12); people.return_value.first.return_value = signer
@@ -219,7 +219,7 @@ class TrackingSigningTests(SimpleTestCase):
 
     def test_assigned_instructor_can_sign_validator_slot_only_for_shortcut(self):
         from document_generation.services.tracking import signing
-        user=NS(is_authenticated=True,email='user@example.org')
+        user=NS(is_authenticated=True,email='user@example.org',_instruction_group_names_cache=set())
         with patch.object(signing.Instructeur.objects,'filter') as people, \
              patch.object(signing.DossierValideur.objects,'filter') as validators, \
              patch.object(signing.DossierInstructeur.objects,'filter') as instructors, \

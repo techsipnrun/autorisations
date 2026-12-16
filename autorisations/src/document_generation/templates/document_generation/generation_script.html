@@ -15,6 +15,8 @@
                 finally {input.remove();button.focus({preventScroll:true});}
             }
             feedback.textContent='Emplacement copié !';
+            clearTimeout(feedback.copyTimeout);
+            feedback.copyTimeout=setTimeout(()=>{feedback.textContent='';},2000);
         } catch(error) {feedback.textContent='Impossible de copier l’emplacement.';}
     }));
     window.showDocumentGenerationLoading=()=>{
@@ -34,7 +36,13 @@
         else restore();
     }
     const form=document.querySelector('#generation-form');
-    if (!form) return;
+    if (!form) {
+        document.querySelector('.generation-return')?.addEventListener('click', event => {
+            if(event.defaultPrevented || event.button!==0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            window.showDocumentGenerationLoading();
+        });
+        return;
+    }
     const conditions=JSON.parse(document.getElementById('generation-conditions').textContent || 'null') || {rules:{},values:{}};
     const truth=value=>Array.isArray(value) ? value.length>0 : value && typeof value==='object' ? Object.keys(value).length>0 : Boolean(value);
     function evaluate(rule,values) {

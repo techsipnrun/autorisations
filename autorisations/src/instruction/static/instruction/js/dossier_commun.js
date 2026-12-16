@@ -508,11 +508,13 @@ function copierPath(button, path) {
 }
 
 function afficherFeedbackCopie(button) {
-    const feedback = button.closest(".annexe-item")?.querySelector(".copie-feedback") || button.nextElementSibling;
+    const feedback = button.closest('.document-avec-apercu')?.querySelector('.fiche-suivi-copie-feedback')
+        || button.closest(".annexe-item")?.querySelector(".copie-feedback") || button.nextElementSibling;
     if (!feedback) return;
 
     feedback.classList.add("show");
-    setTimeout(() => {
+    clearTimeout(feedback._copyTimeout);
+    feedback._copyTimeout = setTimeout(() => {
         feedback.classList.remove("show");
     }, 2000);
 }

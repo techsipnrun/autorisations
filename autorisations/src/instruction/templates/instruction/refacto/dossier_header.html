@@ -16,6 +16,26 @@
                     <span>Générer</span>
                     <span class="generated-act-repair-count" data-act-repair-count hidden aria-live="polite"></span>
                 </a>
+                <dialog class="dossier-generation-progress" aria-label="Ouverture de la génération" aria-modal="true">
+                    <img src="{% static 'document_generation/img/loading.gif' %}" width="48" height="48" alt="">
+                    <p role="status">Ouverture de la génération…</p>
+                </dialog>
+                <style>
+                    .dossier-generation-progress {position:fixed;inset:0;margin:auto;padding:2rem;border:0;border-radius:12px;text-align:center;z-index:10000;}
+                    .dossier-generation-progress::backdrop {background:rgb(255 255 255 / 75%);}
+                </style>
+                <script>
+                (() => {
+                    const dialog=document.querySelector('.dossier-generation-progress');
+                    const link=document.querySelector('.dossier-action-generer');
+                    link.addEventListener('click', event => {
+                        if(event.defaultPrevented || event.button!==0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                        if(!dialog.open) dialog.showModal();
+                    });
+                    dialog.addEventListener('cancel', event => event.preventDefault());
+                    window.addEventListener('pageshow', () => {if(dialog.open) dialog.close();});
+                })();
+                </script>
                 <span hidden data-act-history-guard data-status-url="{% url 'document_generation:act_history_status' dossier.numero %}" data-repair-url="{% url 'document_generation:dossier_generation' dossier.numero %}#generation-history"></span>
                 <script src="{% static 'document_generation/js/act_file_guard.js' %}?v=25" defer></script>
                 <link rel="stylesheet" href="{% static 'document_generation/css/act_file_guard.css' %}?v=16">

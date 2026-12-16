@@ -267,9 +267,12 @@ document.addEventListener("DOMContentLoaded", () => {
         return frame;
     }
 
-    const closePreview = (container) => {
+    const closePreview = async (container) => {
         if (!container) return;
-        if(container.trackingEditor && !container.trackingEditor.canClose()) return;
+        if(container.trackingEditor) {
+            const allowed=container.trackingEditor.canClose();
+            if(!(allowed instanceof Promise ? await allowed : allowed)) return;
+        }
         container.trackingEditor?.destroy();container.trackingEditor=null;
         container.classList.remove("is-preview-open");
         container.querySelector(".document-apercu-trigger")?.setAttribute("aria-expanded", "false");
@@ -420,7 +423,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     let frame=await renderWord(previewUrl,popover,initialSnapshot,persistent || Boolean(view));
                     if(view?.zoom)frame.dataset.previewZoom=view.zoom;
                     if(persistent) {
-                        if(!window.createTrackingDocxEditor) await loadScript(new URL('tracking_docx_editor.js?v=20',script.src).href);
+                        if(!window.createTrackingDocxEditor) await loadScript(new URL('tracking_docx_editor.js?v=23',script.src).href);
                         popover.querySelectorAll('.tracking-editor-toolbar,.tracking-editor-status').forEach(element=>element.remove());
                         container.trackingEditor=window.createTrackingDocxEditor({container,popover,frame,
                             render:snapshot=>renderWord(previewUrl,popover,snapshot),close:()=>closePreview(container),initialSnapshot,initialError});

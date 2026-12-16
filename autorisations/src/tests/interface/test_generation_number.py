@@ -32,6 +32,7 @@ class NumberInterfaceTests(SimpleTestCase):
             'resolved_balises':[{'code':'dossier.numero','libelle':'Numéro dossier','value':123}],
             'numbering_kind':'acte','number_state':{'request_key':'key-1'},
             'filename_pattern':'jeudi_{document.numero}.docx',
+            'filename_waiting_number':True,
             'filename_values':{'document.numero':{'label':'Numéro du document','value':'À générer','pending':True}},
         })
         html=re.sub(r'<link rel="stylesheet"[^>]*>','',html)
@@ -58,6 +59,8 @@ class NumberInterfaceTests(SimpleTestCase):
             const wait=async predicate=>{for(let i=0;i<80;i++){if(predicate())return;await new Promise(resolve=>setTimeout(resolve,20));}throw new Error('Attente expirée');};
             try {
                 const control=document.querySelector('[data-document-number]'),editor=document.querySelector('[data-output-editor]');
+                const filename=document.querySelector('[data-output-filename]');
+                if(!filename.hidden || filename.getBoundingClientRect().height) throw new Error('Nom affiché avant attribution du numéro');
                 const manual=document.querySelector('[name=balise_42]');
                 manual.required=true;manual.value='';manual.dispatchEvent(new Event('input',{bubbles:true}));
                 if(!control.hidden) throw new Error('Numéro proposé avant les informations obligatoires');
@@ -72,6 +75,7 @@ class NumberInterfaceTests(SimpleTestCase):
                 if(requests!==0 || confirmations!==1) throw new Error('Confirmation réservation ignorée');
                 accepted=true;control.querySelector('[data-number-reserve]').click();
                 await wait(()=>requests===1 && !control.querySelector('[data-number-reserve]').disabled);
+                if(filename.hidden || !filename.getBoundingClientRect().height) throw new Error('Nom masqué après attribution du numéro');
                 if(control.querySelector('[data-number-value]').textContent!=='2026-011' || editor.querySelector('.is-pending')) throw new Error('Numéro non injecté dans la chip');
                 if(!control.querySelector('.number-format-example').hidden) throw new Error('Exemple encore affiché après attribution');
                 if(!control.querySelector('.number-actions').hidden || !editor.querySelector('.output-variable button')) throw new Error('Actions ou suppression de chip incorrectes');
@@ -105,7 +109,7 @@ class NumberInterfaceTests(SimpleTestCase):
                 if(editor.querySelector('[data-variable-label]').textContent!=='numero-personnalise' || !editor.querySelector('.output-variable')) throw new Error('Chip modifiée non restaurée');
                 if(document.querySelector('[name=output_filename]').value!=='jeudi_numero-personnalise-corrige.docx') throw new Error('Valeur personnalisée non transmise');
                 const workspace=document.querySelector('.generation-workspace'),preview=workspace.querySelector('.docx-preview-panel');
-                if(preview.parentElement!==workspace || preview.getBoundingClientRect().left<workspace.firstElementChild.getBoundingClientRect().right) throw new Error('Apercu absent de la colonne droite');
+                if(preview.parentElement!==workspace || (innerWidth>950 && preview.getBoundingClientRect().left<workspace.firstElementChild.getBoundingClientRect().right)) throw new Error('Apercu absent de la colonne droite');
                 if(parseFloat(getComputedStyle(document.querySelector('.docx-preview-notice')).marginBottom)!==16) throw new Error('Espacement avertissement incorrect');
                 if(parseFloat(getComputedStyle(document.querySelector('.output-filename-box > span')).borderLeftWidth)!==1) throw new Error('Separateur extension absent');
                 if(document.documentElement.scrollWidth>innerWidth+1) throw new Error('Débordement');

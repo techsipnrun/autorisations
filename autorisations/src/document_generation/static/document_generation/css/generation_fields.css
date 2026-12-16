@@ -135,14 +135,15 @@
 .history-dialog-actions button[type=submit] { background:#006131; color:white; border-color:#006131; }
 .generation-history button:disabled { opacity:.5; cursor:not-allowed; }
 .generation-history :is(button,a,select):focus-visible { outline:2px solid #006131; outline-offset:2px; }
-.document-number-controls { padding:1rem 0; margin-bottom:1rem; border-bottom:1px solid #dce5df; }
+.document-number-controls { padding:1rem 0; border-bottom:1px solid #dce5df; }
+#generation-form button[value="generate_file"] { margin-top:1rem; }
 .document-number-value { display:inline-block; margin:.5rem 0; padding:.3rem .6rem; border-radius:5px; background:#edf5ef; color:#356247; }
 .number-actions { display:flex; flex-wrap:wrap; gap:.5rem; }
 #generation-form .number-actions button { font-size:.85rem; background:#edf5ef; color:#356247; border:1px solid #b5c4bc; }
 .document-number-controls [data-number-message]:empty { display:none; }
 .document-number-controls [data-number-message] { font-size:.85rem; }
 .document-number-controls .history-file-dialog { z-index:100; }
-.output-filename-field { padding:1.25rem 0; border-top:1px solid #dce5df; margin-bottom:1rem; }
+.output-filename-field { padding:1.25rem 0; border-top:1px solid #dce5df; }
 .output-filename-box { display:flex; align-items:center; width:fit-content; border:1px solid #b5c4bc; border-radius:6px; background:white; max-width:100%; box-sizing:border-box; }
 [data-output-editor] { padding:.65rem; min-height:1.5rem; min-width:0; flex:1; overflow-wrap:anywhere; font-size:1rem; }
 .output-filename-box > span { padding:0 .65rem; color:#63756a; border-left:1px solid #dce5df; flex-shrink:0; }

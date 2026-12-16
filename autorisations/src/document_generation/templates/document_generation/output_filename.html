@@ -1,6 +1,6 @@
 {% if filename_pattern %}
-<div class="output-filename-field" data-output-filename>
-    <label id="output-filename-label">Nom du fichier à générer</label>
+<div class="output-filename-field" data-output-filename {% if filename_waiting_number %}hidden{% endif %}>
+    <label id="output-filename-label">Nom du fichier généré</label>
     <input type="hidden" name="output_filename" value="{{ filename_pattern }}">
     <div class="output-filename-box"><div role="group" aria-labelledby="output-filename-label" data-output-editor></div><span>.docx</span></div>
     <small>Le texte est modifiable. Une fois sa valeur disponible, double-cliquez sur une variable pour la modifier, ou utilisez sa croix pour la supprimer.</small>

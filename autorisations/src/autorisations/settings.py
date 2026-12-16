@@ -17,7 +17,6 @@ load_dotenv(dotenv_path)
 FICHE_SUIVI_ENABLED = ENVIRONMENT == 'dev' and os.getenv('FICHE_SUIVI_ENABLED', 'false').lower() == 'true'
 
 
-
 # SECRET_KEY = 'django-insecure-2#ru%4)n-z4&+jv-6m!6+6j1&s6#ro6+t*l_ldg-5pjif*97is'
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY')
 
@@ -46,11 +45,9 @@ INSTALLED_APPS = [
     'rest_framework.authtoken',
     'leaflet',
     'notifications.apps.NotificationsConfig',
+    'document_generation.apps.DocumentGenerationConfig',
 ]
 
-# Module en cours de développement : aucun enregistrement admin en production.
-if ENVIRONMENT == "dev":
-    INSTALLED_APPS.append('document_generation.apps.DocumentGenerationConfig')
 
 MIDDLEWARE = [
     'backoffice.middleware.BackOfficeLoggingMiddleware',

@@ -17,7 +17,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 from django.db.models.deletion import RestrictedError, ProtectedError
 
-from autorisations.models.models_generation import DocumentTemplate, Balise, TemplateBalise
+from autorisations.models.models_generation import DocumentTemplate, Balise, TemplateBalise, DocumentNumberReservation, DocumentGeneration
 from autorisations.models.models_documents import DocumentNature
 from autorisations.models.models_instruction import Demarche
 
@@ -83,10 +83,56 @@ def supprimer(request, template_id):
             Balise.objects.filter(id_template=template).exclude(pk__in=[b.pk for b in local]).update(id_template=None)
             template.delete()  # Cascade des balises locales et des associations ; aucun accès NAS.
         return JsonResponse({'supprime': True, 'balises_supprimees': len(rows)})
-    except (RestrictedError, ProtectedError):
-        return JsonResponse({'erreur': 'Ce template est lié à des réservations de numéro ou à des données protégées et ne peut pas être supprimé. Vous pouvez le désactiver.'}, status=409)
+    except (RestrictedError, ProtectedError) as exc:
+        objects = list(getattr(exc, 'restricted_objects', getattr(exc, 'protected_objects', ())))
+        objects.sort(key=lambda obj: (obj._meta.label, str(obj.pk)))
+        references = []
+        for obj in objects[:50]:
+            reference = {'type': str(obj._meta.verbose_name), 'id': str(obj.pk)}
+            if getattr(obj, 'numero', None):
+                reference['numero'] = str(obj.numero)
+            if getattr(obj, 'id_dossier_id', None):
+                reference['dossier'] = obj.id_dossier.numero
+                reference['url'] = reverse('instruction_dossier', args=[obj.id_dossier.numero])
+            if getattr(obj, 'date', None):
+                reference['date'] = obj.date.strftime('%d/%m/%Y %H:%M')
+            if isinstance(obj, DocumentNumberReservation):
+                used = DocumentGeneration.objects.filter(id_numero=obj).exists()
+                reference['utilisee'] = used
+                if not used:
+                    reference['suppression_url'] = reverse('back_office_reservation_supprimer', args=[template_id, obj.pk])
+                    reference['confirmation'] = signing.dumps({'template':template_id, 'reservation':str(obj.pk)}, salt='supprimer-reservation')
+            references.append(reference)
+        return JsonResponse({'erreur': 'Suppression bloquée par les éléments suivants. Aucun élément n’a été supprimé.',
+                             'references': references, 'total_references': len(objects)}, status=409)
     except IntegrityError:
         return JsonResponse({'erreur': 'Des données référencent encore ce template. Suppression annulée.'}, status=409)
+    except (OperationalError, ProgrammingError):
+        return erreur_schema()
+
+
+@login_required
+@require_POST
+def supprimer_reservation(request, template_id, reservation_id):
+    verifier_acces(request)
+    expected = {'template':template_id, 'reservation':str(reservation_id)}
+    try:
+        confirmed = signing.loads(request.POST.get('confirmation', ''), salt='supprimer-reservation', max_age=900)
+    except signing.BadSignature:
+        return JsonResponse({'erreur':'Confirmation expirée. Relancez la suppression du template.'}, status=409)
+    if confirmed != expected:
+        return JsonResponse({'erreur':'Confirmation invalide.'}, status=409)
+    try:
+        with transaction.atomic():
+            reservation = get_object_or_404(DocumentNumberReservation.objects.select_for_update(), pk=reservation_id, id_template_id=template_id)
+            used = list(DocumentGeneration.objects.filter(id_numero=reservation).select_related('id_document', 'id_dossier'))
+            if used:
+                references = '; '.join(f"Génération {row.pk} — {row.id_document.titre} — dossier {row.id_dossier.numero}" for row in used[:20])
+                return JsonResponse({'erreur':'Réservation encore utilisée : ' + references}, status=409)
+            reservation.delete()
+        return JsonResponse({'supprime':True})
+    except (RestrictedError, ProtectedError, IntegrityError):
+        return JsonResponse({'erreur':'Cette réservation est encore référencée. Aucune suppression effectuée.'}, status=409)
     except (OperationalError, ProgrammingError):
         return erreur_schema()
 

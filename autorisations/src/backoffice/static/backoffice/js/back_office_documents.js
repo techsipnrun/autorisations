@@ -526,7 +526,49 @@ document.addEventListener('DOMContentLoaded', () => {
             const body=new FormData();body.set('confirmation',impact.confirmation);
             body.set('csrfmiddlewaretoken',edition.querySelector('[name=csrfmiddlewaretoken]').value);
             const response=await fetch(url,{method:'POST',credentials:'same-origin',body});
-            const result=await response.json();if(!response.ok) throw new Error(result.erreur || 'Suppression impossible.');
+            const result=await response.json();
+            if(!response.ok && result.references?.length) {
+                messageLocal(status,result.erreur,true);
+                const list=document.createElement('ul');
+                list.className='bo-template-blockers';
+                for(const item of result.references) {
+                    const row=document.createElement('li');
+                    const heading=document.createElement('strong');heading.textContent=item.numero || item.type;
+                    const meta=document.createElement('span');meta.className='bo-template-blocker-meta';
+                    meta.textContent=`${item.type}${item.date ? ` · ${item.date}` : ''}`;
+                    const identifier=document.createElement('code');identifier.textContent=`ID : ${item.id}`;
+                    row.append(heading,meta,identifier);
+                    if(item.url) {
+                        const link=document.createElement('a');link.href=item.url;link.textContent=`Dossier ${item.dossier}`;
+                        row.append(link);
+                    }
+                    if(item.suppression_url) {
+                        const remove=document.createElement('button');remove.type='button';remove.textContent='Supprimer cette réservation';
+                        const feedback=document.createElement('span');feedback.setAttribute('role','status');
+                        remove.addEventListener('click',async()=>{
+                            if(!window.confirm(`Supprimer la réservation ${item.numero} du dossier ${item.dossier} ?\n\nAucun fichier du NAS ne sera supprimé. Le compteur de numérotation ne sera pas remis en arrière.`))return;
+                            remove.disabled=true;feedback.textContent='Suppression en cours…';
+                            try {
+                                const data=new FormData();data.set('confirmation',item.confirmation);
+                                data.set('csrfmiddlewaretoken',edition.querySelector('[name=csrfmiddlewaretoken]').value);
+                                const response=await fetch(item.suppression_url,{method:'POST',credentials:'same-origin',body:data});
+                                const result=await response.json();
+                                if(!response.ok)throw Error(result.erreur || 'Suppression impossible.');
+                                row.remove();
+                                if(!list.children.length)messageLocal(status,'Les réservations affichées ont été supprimées. Relancez la suppression du template pour vérifier les éventuels liens restants.');
+                            } catch(error) {feedback.textContent=error.message;remove.disabled=false;}
+                        });
+                        row.append(remove,feedback);
+                    } else if(item.utilisee) {
+                        const notice=document.createElement('span');notice.textContent='Encore liée à une génération : supprimez d’abord cette entrée de l’historique.';row.append(notice);
+                    }
+                    list.append(row);
+                }
+                status.append(list);
+                if(result.total_references>result.references.length)status.append(document.createTextNode(`${result.references.length} éléments affichés sur ${result.total_references}.`));
+                return;
+            }
+            if(!response.ok) throw new Error(result.erreur || 'Suppression impossible.');
             templates=templates.filter(template=>template.id!==id);
             optionsEdition=null;
             if(location.hash===route && selection?.id===id) {

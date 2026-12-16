@@ -9,7 +9,15 @@ document.addEventListener('DOMContentLoaded',()=>{
     function updateValidity() {
         for(const row of sources.children) {
             const field=row.querySelector('[data-source-champ]');
-            const error=field.sourceFields?.find(item=>String(item.id)===field.value)?.erreurs_types?.[form.elements.type.value] || '';
+            const conversion=row.querySelector('[data-boolean-conversion]'),condition=row.querySelector('[data-boolean-condition]'),text=row.querySelector('[data-boolean-text]');
+            const boolean=form.elements.source.value==='FORMULAIRE' && form.elements.type.value==='BOOLEAN';
+            conversion.hidden=!boolean || !field.value;
+            condition.disabled=!boolean;
+            text.disabled=!boolean || !condition.value || condition.value==='nonempty';
+            text.parentElement.hidden=text.disabled;
+            text.required=!text.disabled;
+            text.setCustomValidity(!text.disabled && !text.value.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').match(/[\p{L}\p{N}]/u) ? 'Précisez le texte recherché.' : '');
+            const error=boolean && condition.value ? '' : field.sourceFields?.find(item=>String(item.id)===field.value)?.erreurs_types?.[form.elements.type.value] || '';
             field.setCustomValidity(form.elements.source.value==='FORMULAIRE' ? error : '');
             const feedback=row.querySelector('[data-source-feedback]');
             feedback.textContent=error;feedback.hidden=!error;
@@ -105,7 +113,24 @@ document.addEventListener('DOMContentLoaded',()=>{
         const wrapper=node('span');wrapper.className='bo-balise-field-picker';
         const trigger=node('button');trigger.type='button';trigger.className='bo-balise-field-trigger';
         trigger.setAttribute('aria-haspopup','listbox');trigger.setAttribute('aria-expanded','false');
-        const popup=node('span');popup.className='bo-balise-field-options';popup.hidden=true;popup.setAttribute('role','listbox');
+        const popup=node('span');popup.className='bo-balise-field-options';popup.hidden=true;
+        const search=node('input');search.type='search';search.placeholder='Rechercher un champ…';search.setAttribute('aria-label','Rechercher un champ du formulaire');
+        const results=node('span');results.setAttribute('role','listbox');
+        const count=node('small');count.setAttribute('role','status');
+        popup.append(search,count,results);
+        const normalize=value=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase();
+        function filter() {
+            const terms=normalize(search.value).trim().split(/\s+/).filter(Boolean);
+            let visible=0;
+            for(const item of results.children) {
+                item.hidden=!terms.every(term=>normalize(item.textContent).includes(term));
+                if(!item.hidden)visible++;
+            }
+            count.textContent=visible ? `${visible} champ${visible>1 ? 's' : ''}` : 'Aucun champ ne correspond à votre recherche.';
+            if(!popup.hidden)position();
+        }
+        search.addEventListener('input',filter);
+        search.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();results.querySelector('button:not([hidden]):not(:disabled)')?.click();}});
         select.classList.add('bo-balise-field-native');
         select.tabIndex=-1;
         wrapper.append(select,trigger,popup);
@@ -125,23 +150,24 @@ document.addEventListener('DOMContentLoaded',()=>{
             trigger.textContent=select.selectedOptions[0]?.textContent || 'Choisir un champ';
             trigger.disabled=select.disabled;trigger.classList.toggle('is-placeholder',!select.value);
             trigger.setAttribute('aria-label',`Champ du formulaire : ${trigger.textContent}`);
-            popup.replaceChildren();
+            results.replaceChildren();
             for(const option of select.options) {
                 if(!option.value) continue;
                 const item=node('button',option.textContent);item.type='button';item.setAttribute('role','option');
                 item.setAttribute('aria-selected',String(option.selected));item.disabled=option.disabled;
                 item.addEventListener('click',()=>{select.value=option.value;select.dispatchEvent(new Event('change',{bubbles:true}));close();trigger.focus();});
-                popup.append(item);
+                results.append(item);
             }
+            filter();
             if(select.disabled) close();
             if(!popup.hidden) position();
         }
-        trigger.addEventListener('click',()=>{if(!popup.hidden) {close();return;} sync();popup.hidden=false;trigger.setAttribute('aria-expanded','true');position();(popup.querySelector('[aria-selected="true"]') || popup.querySelector('button'))?.focus();});
+        trigger.addEventListener('click',()=>{if(!popup.hidden) {close();return;} search.value='';sync();popup.hidden=false;trigger.setAttribute('aria-expanded','true');position();search.focus();});
         wrapper.addEventListener('keydown',event=>{
             if(event.key==='Escape') {close();trigger.focus();event.preventDefault();}
             if(event.key==='Tab') close();
-            if(!popup.hidden && ['ArrowDown','ArrowUp','Home','End'].includes(event.key)) {
-                event.preventDefault();const items=[...popup.querySelectorAll('button:not(:disabled)')];
+            if(!popup.hidden && ['ArrowDown','ArrowUp','Home','End'].includes(event.key) && !(event.target===search && ['Home','End'].includes(event.key))) {
+                event.preventDefault();const items=[...results.querySelectorAll('button:not([hidden]):not(:disabled)')];
                 const index=items.indexOf(document.activeElement);
                 items[event.key==='Home' ? 0 : event.key==='End' ? items.length-1 : (index+(event.key==='ArrowDown' ? 1 : -1)+items.length)%items.length]?.focus();
             }
@@ -149,7 +175,9 @@ document.addEventListener('DOMContentLoaded',()=>{
         wrapper.addEventListener('focusout',event=>{if(!wrapper.contains(event.relatedTarget)) close();});
         window.addEventListener('resize',close);
         window.addEventListener('scroll',event=>{if(!popup.contains(event.target)) close();},{capture:true,passive:true});
-        new MutationObserver(sync).observe(select,{childList:true,subtree:true,attributes:true});
+        // Les validations changent aria-invalid pendant la saisie et le blur :
+        // ne pas reconstruire les boutons entre mousedown et click.
+        new MutationObserver(sync).observe(select,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled']});
         select.addEventListener('change',sync);sync();return wrapper;
     }
     async function addSource(value={}) {
@@ -162,7 +190,22 @@ document.addEventListener('DOMContentLoaded',()=>{
         demarche.disabled=availableDemarches().length===1;
         remove.hidden=demarche.disabled;
         const feedback=node('small');feedback.dataset.sourceFeedback='';feedback.className='is-error';feedback.setAttribute('role','status');feedback.hidden=true;
-        demarcheLabel.append(demarche);fieldLabel.append(fieldPicker(field),feedback);row.append(demarcheLabel,fieldLabel,remove);sources.append(row);
+        demarcheLabel.append(demarche);fieldLabel.append(fieldPicker(field));row.append(demarcheLabel,fieldLabel,remove,feedback);sources.append(row);
+        const conversion=node('div');conversion.dataset.booleanConversion='';conversion.className='bo-boolean-conversion';conversion.hidden=true;
+        const conditionLabel=node('label','Conversion en Oui/Non'),condition=node('select');condition.dataset.booleanCondition='';
+        for(const [key,label] of [['','Sans conversion'],['contains','Contient'],['equals','Est égal à'],['nonempty','Est non vide']])condition.add(new Option(label,key));
+        condition.value=value.conversion_booleenne?.condition || '';
+        conditionLabel.append(condition);
+        const textLabel=node('label'),textHeading=node('span','Texte recherché '),text=node('input');
+        const info=node('span');info.className='back-office-acte-help';info.tabIndex=0;info.setAttribute('aria-label','Aide sur le texte recherché');
+        const icon=node('span','i');icon.className='back-office-acte-help-icon';icon.setAttribute('aria-hidden','true');
+        const bubble=node('span','Avec « Contient », séparez les mots par des espaces : « bivouac tente » donne Oui si tous ces mots sont présents, dans n’importe quel ordre et même séparés par d’autres mots. Avec « Est égal à », le texte complet est comparé. Majuscules, accents et ponctuation sont ignorés.');
+        bubble.className='back-office-acte-help-bubble';bubble.id=`boolean-help-${crypto.randomUUID()}`;bubble.setAttribute('role','tooltip');info.setAttribute('aria-describedby',bubble.id);
+        info.append(icon,bubble);textHeading.append(info);textLabel.append(textHeading);
+        text.type='text';text.maxLength=500;text.dataset.booleanText='';text.placeholder='Ex. : bivouac tente';text.value=value.conversion_booleenne?.texte || '';textLabel.append(text);
+        const help=node('small','Condition vérifiée → Oui ; sinon → Non. Une réponse absente reste vide. Majuscules, accents et ponctuation sont ignorés des deux côtés.');
+        conversion.append(conditionLabel,textLabel,help);row.append(conversion);
+        condition.addEventListener('change',updateValidity);text.addEventListener('input',updateValidity);
         remove.addEventListener('click',()=>{row.remove();refreshMappingScope();});
         updateValidity();
         async function loadFields(selected='') {
@@ -293,7 +336,9 @@ document.addEventListener('DOMContentLoaded',()=>{
         updateValidity();if(saveButton.disabled) return;
         const payload=new FormData(form);payload.set('code',form.elements.code.value);
         const mappings=form.elements.source.value==='FORMULAIRE' ? [...sources.children].map(row=>({
-            id_demarche:row.querySelector('[data-source-demarche]').value,id_champ:row.querySelector('[data-source-champ]').value})) : [];
+            id_demarche:row.querySelector('[data-source-demarche]').value,id_champ:row.querySelector('[data-source-champ]').value,
+            conversion_booleenne:form.elements.type.value==='BOOLEAN' && row.querySelector('[data-boolean-condition]').value ? {
+                condition:row.querySelector('[data-boolean-condition]').value,texte:row.querySelector('[data-boolean-text]').value} : {}})) : [];
         if(form.elements.source.value==='FORMULAIRE' && (!mappings.length || mappings.some(row=>!row.id_demarche || !row.id_champ))) {message(saveStatus,'Choisissez au moins une démarche et son champ de formulaire.',true);return;}
         payload.set('sources',JSON.stringify(mappings));
         const buttons=[...form.querySelectorAll('button')];buttons.forEach(button=>{button.disabled=true;});form.dataset.saving='true';message(saveStatus,'Enregistrement et réanalyse des templates…');

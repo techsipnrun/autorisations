@@ -154,7 +154,7 @@ window.createTrackingDocxEditor = ({container,popover,frame,render,close,initial
     }
     async function saveEdits() {
         popup?.apply();
-        if(!Object.keys(changes).length) {await cancelEdit();return;}
+        if(!Object.keys(changes).length) {removePopup();return true;}
         busy=true;status.textContent='';paint();showLoading('Enregistrement en cours…');let saved=false;
         try {
             const deadline=Date.now()+60000;
@@ -171,6 +171,37 @@ window.createTrackingDocxEditor = ({container,popover,frame,render,close,initial
             snapshot=await request({action:'open'});frame=await redraw(snapshot);editing=true;bindFields();
         }catch(error){status.textContent=saved ? 'Modifications enregistrées. Rouvrez l’aperçu pour afficher la nouvelle version.' : error.message+' Vos saisies sont conservées.';}
         finally{loading.remove();busy=false;paint();}
+        return saved;
+    }
+    let closing=false;
+    function canClose() {
+        if(busy || closing)return false;
+        if(!dirty())return true;
+        return confirmClose();
+    }
+    async function confirmClose(signing=false) {
+        closing=true;
+        try {
+            const answer=await new Promise(resolve=>{
+                const dialog=document.createElement('dialog');
+                dialog.className='tracking-save-dialog';
+                dialog.setAttribute('aria-modal','true');
+                dialog.setAttribute('aria-label','Enregistrer les modifications');
+                dialog.style.cssText='position:fixed;inset:0;margin:auto!important;width:420px;max-width:calc(100vw - 32px);box-sizing:border-box;padding:1.5rem;border:1px solid #cad7ce;border-radius:12px;background:white;color:#263d2a;box-shadow:0 12px 48px #0003;font:15px/1.5 Arial,sans-serif';
+                const style=document.createElement('style');
+                style.textContent='.tracking-save-dialog::backdrop{background:rgb(20 35 26 / 45%)}.tracking-save-dialog p{margin:0 0 1.25rem;font-weight:600}.tracking-save-dialog button{font:inherit;padding:.5rem 1.15rem;border:1px solid #94b68e;border-radius:6px;background:#e8f3e5;color:#285d32;cursor:pointer}.tracking-save-dialog button:last-child{border-color:#e3b4ad;background:#fff0ed;color:#9b4138}.tracking-save-dialog button:focus-visible{outline:2px solid #356247;outline-offset:3px}';
+                const question=document.createElement('p');question.textContent=signing ? 'Enregistrer les modifications et signer la fiche ?' : 'Souhaitez-vous enregistrer les modifications apportées ?';
+                const finish=value=>{dialog.close();dialog.remove();resolve(value);};
+                const actions=document.createElement('div');actions.style.cssText='display:flex;justify-content:flex-end;gap:.75rem';
+                actions.append(button(signing ? 'Enregistrer et signer' : 'OUI',()=>finish(true)),button(signing ? 'Annuler' : 'NON',()=>finish(false)));
+                dialog.append(style,question,actions);
+                dialog.addEventListener('cancel',event=>{event.preventDefault();finish(null);});
+                document.body.append(dialog);dialog.showModal();
+            });
+            if(answer===null)return false;
+            if(!answer)return !signing;
+            return await saveEdits()===true;
+        } finally {closing=false;}
     }
     const beforeUnload=event=>{if(dirty() || busy){event.preventDefault();event.returnValue='';}};
     window.addEventListener('beforeunload',beforeUnload);
@@ -179,7 +210,12 @@ window.createTrackingDocxEditor = ({container,popover,frame,render,close,initial
     if(canEdit && snapshot){editing=true;bindFields();}
     paint();
     const ready=Promise.resolve();
-    return {ready,get editing(){return dirty() || busy || Boolean(popup);},canClose:()=>!busy && (!dirty() || window.confirm('Fermer et abandonner les modifications non enregistrées ?')),
+    return {ready,get editing(){return dirty() || busy || Boolean(popup);},canClose,
+        prepareSigning:()=>{
+            if(busy || closing)return false;
+            if(!dirty()){removePopup();return true;}
+            return confirmClose(true);
+        },
         setSigningState:(value,message)=>{busy=value;status.textContent=message;paint();},
         clearMessage:message=>{if(!destroyed && status.textContent===message){status.textContent='';paint();}},
         destroy:()=>{destroyed=true;loading.remove();removePopup();window.removeEventListener('resize',positionLoading);window.removeEventListener('beforeunload',beforeUnload);}};

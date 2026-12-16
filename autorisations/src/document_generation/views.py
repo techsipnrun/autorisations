@@ -390,6 +390,7 @@ def generer_document(request, num_dossier, template_id, _shell=None, _work=None)
         "scroll_position": scroll_position,
         'numbering_kind': numbering_kind, 'number_state': number_state, 'number_reservation': number_reservation,
         'filename_pattern': filename_pattern, 'filename_values': filename_values, 'filename_error': filename_error,
+        'filename_waiting_number': filename_values.get('document.numero', {}).get('pending', False),
     })
     response["Cache-Control"] = "private, no-store"
     return response

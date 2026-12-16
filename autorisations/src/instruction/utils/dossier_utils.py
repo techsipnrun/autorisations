@@ -638,6 +638,8 @@ def build_timeline_for_dossier(dossier):
     actions = list(
         DossierAction.objects.filter(id_dossier=dossier)
         .select_related("id_action", "id_instructeur__id_agent_autorisations")
+        # La chronologie utilise les noms des agents, jamais leur image de signature.
+        .defer("id_instructeur__signature_png")
         .order_by('-date', '-id')
     )
 

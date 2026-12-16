@@ -175,6 +175,7 @@ class Balise(models.Model):
 
 
 class BaliseSourceChamp(models.Model):
+    conversion_booleenne = models.JSONField(default=dict, blank=True)
     id = models.AutoField(primary_key=True)
     id_balise = models.ForeignKey(Balise, models.CASCADE, db_column="id_balise", related_name="sources_champs")
     id_demarche = models.ForeignKey("autorisations.Demarche", models.RESTRICT, db_column="id_demarche")

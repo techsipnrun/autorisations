@@ -58,9 +58,10 @@ def preinstruction_dossier_messagerie(request, numero):
     # -----------------------------------
     instructeur = Instructeur.objects.filter(email=request.user.email).first()
 
-    est_instructeur_du_dossier = False
+    from instruction.templatetags.group_tags import chef_concerne
+    est_instructeur_du_dossier = chef_concerne(request.user, dossier)
     if instructeur:
-        est_instructeur_du_dossier = DossierInstructeur.objects.filter(id_dossier=dossier,id_instructeur=instructeur).exists()
+        est_instructeur_du_dossier = est_instructeur_du_dossier or DossierInstructeur.objects.filter(id_dossier=dossier,id_instructeur=instructeur).exists()
 
     est_receptionniste = request.user.groups.filter(name__in=["Réception SAADD", "Réception SPPN"]).exists()
 
@@ -207,9 +208,10 @@ def instruction_dossier_messagerie(request, num_dossier):
     # -----------------------------------
     instructeur = Instructeur.objects.filter(email=request.user.email).first()
 
-    est_instructeur_du_dossier = False
+    from instruction.templatetags.group_tags import chef_concerne
+    est_instructeur_du_dossier = chef_concerne(request.user, dossier)
     if instructeur:
-        est_instructeur_du_dossier = DossierInstructeur.objects.filter(id_dossier=dossier,id_instructeur=instructeur).exists()
+        est_instructeur_du_dossier = est_instructeur_du_dossier or DossierInstructeur.objects.filter(id_dossier=dossier,id_instructeur=instructeur).exists()
 
     est_receptionniste = request.user.groups.filter(
         name__in=["Réception SAADD", "Réception SPPN"]

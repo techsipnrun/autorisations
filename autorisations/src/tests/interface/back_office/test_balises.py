@@ -70,7 +70,16 @@ class BalisesInterfaceTests(SimpleTestCase):
                 trigger.click();
                 const popup=document.querySelector('.bo-balise-field-options'),bounds=popup.getBoundingClientRect();
                 if(popup.hidden || bounds.left<0 || bounds.right>innerWidth || bounds.bottom>innerHeight || popup.scrollWidth>popup.clientWidth+1) throw new Error('Menu de champs hors ecran '+JSON.stringify({left:bounds.left,right:bounds.right,bottom:bounds.bottom,height:innerHeight,scroll:popup.scrollWidth,width:popup.clientWidth}));
-                popup.querySelector('button').click();
+                const search=popup.querySelector('input[type="search"]');
+                search.value=popup.querySelector('button').textContent.split(' ')[0];
+                search.dispatchEvent(new Event('input',{bubbles:true}));
+                await new Promise(resolve=>setTimeout(resolve,0));
+                const option=popup.querySelector('button:not([hidden])');
+                option.dispatchEvent(new MouseEvent('mousedown',{bubbles:true}));
+                option.focus();search.dispatchEvent(new Event('change',{bubbles:true}));
+                await new Promise(resolve=>setTimeout(resolve,0));
+                if(!option.isConnected)throw new Error('Resultat reconstruit avant le clic');
+                option.click();
                 if(!popup.hidden || document.querySelector('[data-source-champ]').value!=='7') throw new Error('Selection du champ incorrecte');
                 document.querySelector('[data-source-champ]').value='7';
                 if(form.elements.required) throw new Error('Obligation globale encore configurable');

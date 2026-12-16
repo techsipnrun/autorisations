@@ -34,7 +34,8 @@ def serialiser(balise):
             'source': balise.source or (Balise.Source.MANUELLE if balise.mode == Balise.Mode.A_RENSEIGNER else Balise.Source.AGIDA),
             'source_propriete': balise.source_propriete or (balise.code if not balise.source and balise.mode == Balise.Mode.CONNUE else ''),
             'sources': [{'id_demarche': row.id_demarche_id, 'id_champ': row.id_champ_id,
-                         'demarche': row.id_demarche.type, 'champ': row.id_champ.nom} for row in balise.sources_champs.all()],
+                         'demarche': row.id_demarche.type, 'champ': row.id_champ.nom,
+                         'conversion_booleenne': row.conversion_booleenne} for row in balise.sources_champs.all()],
             'erreurs': source_errors(balise)}
 
 
@@ -117,11 +118,11 @@ def valider_sources(raw, source, value_type=None):
     if len({demarche for demarche, _ in pairs}) != len(pairs):
         raise ValidationError('Une seule source est autorisée par démarche.')
     fields = Champ.objects.filter(pk__in=[champ for _, champ in pairs]).in_bulk()
-    for demarche, champ in pairs:
+    for (demarche, champ), raw_row in zip(pairs, rows):
         if champ not in fields or fields[champ].id_demarche_id != demarche:
             raise ValidationError('Un champ ne correspond pas à la démarche sélectionnée.')
         if value_type and fields[champ].id_champ_type_id:
-            error = formulaire_type_error(fields[champ].id_champ_type.type, value_type)
+            error = formulaire_type_error(fields[champ].id_champ_type.type, value_type, raw_row.get('conversion_booleenne'))
             if error:
                 raise ValidationError(f'« {fields[champ].nom} » : {error}')
     return pairs
@@ -145,7 +146,10 @@ def enregistrer(request, balise_id=None):
                     raise ValidationError('Choisissez uniquement les démarches associées au template sélectionné.')
             balise = form.save()
             BaliseSourceChamp.objects.filter(id_balise=balise).delete()
-            BaliseSourceChamp.objects.bulk_create([BaliseSourceChamp(id_balise=balise, id_demarche_id=d, id_champ_id=c) for d, c in pairs])
+            raw_sources = json.loads(request.POST.get('sources', '[]'))
+            conversions = {(int(raw['id_demarche']),int(raw['id_champ'])):raw.get('conversion_booleenne') or {} for raw in raw_sources}
+            BaliseSourceChamp.objects.bulk_create([BaliseSourceChamp(id_balise=balise, id_demarche_id=d, id_champ_id=c,
+                conversion_booleenne=conversions.get((d,c),{})) for d,c in pairs])
             impacted = TemplateBalise.objects.filter(code=balise.code)
             if balise.source != Balise.Source.AGIDA:
                 impacted = impacted.filter(id_template_id=balise.id_template_id)

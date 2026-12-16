@@ -34,6 +34,15 @@ class DocxPreviewTests(SimpleTestCase):
         document.add_paragraph('{%p endif %}')
         explicit = document.add_paragraph('Espacement volontaire', style='StandardSansHeritage')
         explicit.paragraph_format.space_after = Pt(18)
+        from docx.oxml import OxmlElement
+        table=document.add_table(rows=2, cols=1)
+        borders=OxmlElement('w:tblBorders')
+        for edge in ('top','bottom','left','right','insideH','insideV'):
+            border=OxmlElement('w:'+edge)
+            border.set(qn('w:val'),'nil' if edge.startswith('inside') else 'single')
+            border.set(qn('w:sz'),'8');borders.append(border)
+        table._tbl.tblPr.append(borders)
+        table.cell(0,0).text='Encadre haut';table.cell(1,0).text='Encadre bas'
         document.add_page_break()
         document.add_paragraph('Deuxieme page')
         document.add_page_break()
@@ -122,6 +131,10 @@ class DocxPreviewTests(SimpleTestCase):
                 if(!frame?.contentDocument.body.textContent.includes('Projet de test DOCX')) throw new Error('Rendu DOCX absent: '+document.querySelector('[data-docx-preview-error]').textContent);
                 if(frame.getAttribute('sandbox')!=='allow-same-origin allow-modals') throw new Error('Isolation absente');
                 const paragraphs=[...frame.contentDocument.querySelectorAll('p')];
+                const cells=[...frame.contentDocument.querySelectorAll('td')];
+                if(cells.length!==2)throw new Error('Tableau de test absent');
+                if(getComputedStyle(cells[0]).borderBottomStyle!=='none' || getComputedStyle(cells[1]).borderTopStyle!=='none')throw new Error('Bordure interieure parasite');
+                if(getComputedStyle(cells[0]).borderTopStyle==='none' || getComputedStyle(cells[1]).borderBottomStyle==='none')throw new Error('Contour du tableau perdu');
                 const compact=paragraphs.find(p=>p.textContent==='Vu sans espacement herite');
                 const spaced=paragraphs.find(p=>p.textContent==='Espacement volontaire');
                 if(!compact || parseFloat(frame.contentWindow.getComputedStyle(compact).marginBottom)>0.1) throw new Error('Espacement Normal applique au style sans heritage');

@@ -7,9 +7,14 @@ function positionnerAideTypeActe(aide) {
   bulle.style.setProperty('--acte-help-left', `${gauche}px`);
   bulle.style.setProperty('--acte-help-top', `${haut}px`);
 }
-document.querySelectorAll('.back-office-acte-help').forEach(aide => {
-  aide.addEventListener('mouseenter', () => positionnerAideTypeActe(aide));
-  aide.addEventListener('focus', () => positionnerAideTypeActe(aide));
+// Inclure les aides ajoutées dynamiquement lors de l'édition des balises.
+document.addEventListener('pointerover', event => {
+  const aide = event.target.closest?.('.back-office-acte-help');
+  if (aide) positionnerAideTypeActe(aide);
+});
+document.addEventListener('focusin', event => {
+  const aide = event.target.closest?.('.back-office-acte-help');
+  if (aide) positionnerAideTypeActe(aide);
 });
 const repositionnerAidesTypesActes = () => document.querySelectorAll('.back-office-acte-help:hover, .back-office-acte-help:focus').forEach(positionnerAideTypeActe);
 window.addEventListener('resize', repositionnerAidesTypesActes);

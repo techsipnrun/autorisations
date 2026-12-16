@@ -1248,7 +1248,7 @@ def mes_dossiers_a_receptionner_count(request):
 
     return {
         "nb_dossiers_reception": (
-            len(dossiers_actions)
+            dossiers_actions.count()
             + dossiers_dm_non_affectes
             + dossiers_dm_affectes_a_utilisateur
         )
@@ -1257,106 +1257,19 @@ def mes_dossiers_a_receptionner_count(request):
 
 
 def mes_avis_action_a_faire(request):
-    """
-    Renvoie un dictionnaire contenant le nombre d'avis où l'utilisateur
-    a une action à faire :
-      - Avis où il est expert (interne ou externe) et reponse is null
-      - Avis où il est expert (interne ou externe) et reponse not null
-        mais avec des messages non lus dont il n'est pas l'émetteur
-      - Avis où il est demandeur et a des messages non lus de l'expert
-    """
+    """Compteur exact des avis, avec un nombre de requetes independant du volume."""
     if not request.user.is_authenticated:
         return {}
-
-    liste_avis_avec_action_a_faire = []
-    email_user = request.user.email
-    nb_avis_action = 0
-
-    # ----------------------------------------------------------
-    # 1️ Identifier l’utilisateur comme instructeur et/ou expert
-    # ----------------------------------------------------------
-    instructeur = Instructeur.objects.filter(email=email_user).first()
-
-    expert = (
-        Expert.objects.filter(id_instructeur=instructeur).first()
-        if instructeur
-        else Expert.objects.filter(id_contact_externe__email=email_user).first()
-    )
-
-    # ----------------------------------------------------------
-    # 2️ Cas où l’utilisateur est EXPERT (interne ou externe)
-    # ----------------------------------------------------------
-    if expert:
-        # (a) Avis à rendre → réponse absente
-        nb_avis_a_rendre = Avis.objects.filter(id_expert=expert, reponse__isnull=True, statut="Envoyé")
-
-        liste_avis_avec_action_a_faire.extend(nb_avis_a_rendre)
-
-        # (b) Avis rendus avec messages du demandeur non lus
-        avis_rendus = Avis.objects.filter(id_expert=expert, reponse__isnull=False, statut="Envoyé")
-        for avis in avis_rendus:
-            nb_non_lus = Message.objects.filter(
-                id_avis=avis, lu=False
-            ).exclude(email_emetteur=email_user).count()
-            if nb_non_lus > 0:
-                nb_avis_action += 1
-                if avis not in liste_avis_avec_action_a_faire:
-                    liste_avis_avec_action_a_faire.append(avis)
-
-        nb_avis_action += nb_avis_a_rendre.count()
-
-
-    # ----------------------------------------------------------
-    # 3️ Cas où l’utilisateur est DEMANDEUR d’avis
-    # ----------------------------------------------------------
-    if instructeur:
-        avis_demandes = Avis.objects.filter(id_instructeur=instructeur, statut="Envoyé")
-        for avis in avis_demandes:
-            # récupérer l’adresse mail de l’expert associé
-            if avis.id_expert.est_interne:
-                email_expert = avis.id_expert.id_instructeur.email
-            else:
-                email_expert = avis.id_expert.id_contact_externe.email
-
-            nb_non_lus = Message.objects.filter(
-                id_avis=avis, lu=False, email_emetteur=email_expert
-            ).count()
-
-            if nb_non_lus > 0:
-                nb_avis_action += 1
-                if avis not in liste_avis_avec_action_a_faire:
-                    liste_avis_avec_action_a_faire.append(avis)
-                    
-
-    # -----------------------------------------------------------------------
-    # 4 Cas où l’utilisateur est CHARGÉ DE PUBLIER LES AVIS INSTANCES AU RAA
-    # -----------------------------------------------------------------------
-    if instructeur and request.user.groups.filter(name="Publication RAA Avis CS").exists():
-
-        # On filtre sur les avis du CS uniquement
-        avis_en_attente_de_publi_RAA = (
-            Avis.objects.filter(
-                reponse__in=[Avis.Reponse.FAVORABLE, Avis.Reponse.FAVORABLE_SOUS_RESERVE]
-            ).filter(
-                Q(id_expert__est_interne=False)
-                & (
-                    Q(id_expert__id_contact_externe__raison_sociale__iexact="Conseil Scientifique")
-                    | Q(id_expert__id_contact_externe__organisation__iexact="Conseil Scientifique")
-                )
-            )
-            .exclude(publie_au_raa=True)
-            # .filter(avisdocument__id_document__id_nature__nature__iexact="Avis instance")
-            .distinct()
-        )
-   
-        for avis in avis_en_attente_de_publi_RAA :
-            if avis not in liste_avis_avec_action_a_faire:
-                liste_avis_avec_action_a_faire.append(avis)
-    
-
-    return {"nb_avis_action_a_faire": len(liste_avis_avec_action_a_faire)}
-    # return {"nb_avis_action_a_faire": nb_avis_action}
-
+    from instruction.utils.avis_attention import avis_a_traiter
+    email = request.user.email
+    instructeur_id = Instructeur.objects.filter(email=email).values_list('pk', flat=True).first()
+    experts = (Expert.objects.filter(id_instructeur_id=instructeur_id) if instructeur_id is not None
+               else Expert.objects.filter(id_contact_externe__email=email))
+    expert_id = experts.values_list('pk', flat=True).first()
+    publication_cs = bool(instructeur_id is not None and
+        request.user.groups.filter(name="Publication RAA Avis CS").exists())
+    return {'nb_avis_action_a_faire': avis_a_traiter(
+        instructeur_id, expert_id, email, publication_cs).count()}
 
 
 @login_required(login_url='/login/')
@@ -1548,8 +1461,10 @@ def supprimer_annexe_instructeur(request):
 
 @login_required
 def gestion_groupes(request):
+    from instruction.templatetags.group_tags import est_chef_de_service
+    admin_groupes = request.user.is_superuser or est_chef_de_service(request.user)
     groupes_validants_autorises = ["Validant-e SAADD", "Validant-e SPPN"]
-    peut_ajouter_autres_utilisateurs = request.user.groups.filter(
+    peut_ajouter_autres_utilisateurs = admin_groupes or request.user.groups.filter(
         name__in=groupes_validants_autorises
     ).exists()
 
@@ -1559,7 +1474,7 @@ def gestion_groupes(request):
         groupe_id = request.POST.get("groupe_id")
         user_id = request.POST.get("user_id")
 
-        is_admin = request.user.is_superuser
+        is_admin = admin_groupes
 
         # Instructeur connecté
         instructeur_connecte = (Instructeur.objects.filter(id_agent_autorisations__mail_1=request.user.email).first())
@@ -1568,12 +1483,14 @@ def gestion_groupes(request):
             messages.error(request, msg)
             return redirect("gestion_groupes")
         
-        if not instructeur_connecte:
+        if not instructeur_connecte and not is_admin:
             return forbid("Votre compte n’est pas reconnu comme instructeur : action impossible.")
         
         if type_objet == "groupe":  # Groupes Django classiques
             groupe = get_object_or_404(Group, id=groupe_id)
             cible = get_object_or_404(User, id=user_id)
+            if groupe.name == "Chef de service" and not is_admin:
+                return forbid("Seul un administrateur des groupes peut modifier le groupe Chef de service.")
 
             # ---- Règles NON superuser ----
             if not is_admin:
@@ -1636,7 +1553,7 @@ def gestion_groupes(request):
     user = request.user
     param = request.GET.get("mes_groupes")
     if param is None:
-        if request.user.is_superuser :
+        if admin_groupes :
             show_only_mine = False
         else :
             # Aucun paramètre → on coche par défaut
@@ -1654,7 +1571,7 @@ def gestion_groupes(request):
     users = User.objects.all().order_by('username')
 
     for groupe in groupes:
-        groupe.peut_retirer_membres = user.is_superuser or user in groupe.user_set.all()
+        groupe.peut_retirer_membres = admin_groupes or user in groupe.user_set.all()
 
     # Séparation des groupes
     groupes_saadd = [g for g in groupes if "SAADD" in g.name.upper()]
@@ -1676,7 +1593,7 @@ def gestion_groupes(request):
         ]
 
     for groupe in groupes_instructeurs:
-        groupe.peut_retirer_membres = user.is_superuser or any(
+        groupe.peut_retirer_membres = admin_groupes or any(
             lien.id_instructeur.email == user.email
             for lien in groupe.groupeinstructeurinstructeur_set.all()
         )

@@ -19,7 +19,7 @@ class TemplateDeleteTests(SimpleTestCase):
     def invoke(self, request, changed=False, restricted=False):
         template=MagicMock(pk=6,nom='Modèle')
         if restricted:
-            template.delete.side_effect=RestrictedError('réservation', [])
+            template.delete.side_effect=RestrictedError('réservation', restricted if isinstance(restricted,list) else [])
         local=[SimpleNamespace(pk=8,code='form.commune',libelle='Commune',source='FORMULAIRE'),
                SimpleNamespace(pk=9,code='texte',libelle='Texte',source='MANUELLE')]
         if changed:
@@ -64,10 +64,51 @@ class TemplateDeleteTests(SimpleTestCase):
         preview,*_=self.invoke(self.request())
         response,*_=self.invoke(self.request({'confirmation':json.loads(preview.content)['confirmation']}),restricted=True)
         self.assertEqual(response.status_code,409)
-        self.assertIn('réservations',json.loads(response.content)['erreur'])
+        self.assertIn('Suppression bloquée',json.loads(response.content)['erreur'])
+
+    def test_protected_reservation_includes_number_id_and_dossier_link(self):
+        reservation=SimpleNamespace(pk='reservation-test',numero='2026-011',date=None,
+            _meta=SimpleNamespace(label='autorisations.NumeroReservation',verbose_name='Numéro réservé'),
+            id_dossier_id=7,id_dossier=SimpleNamespace(numero=29859769))
+        preview,*_=self.invoke(self.request())
+        with patch.object(documents,'reverse',return_value='/instruction/29859769/'):
+            response,*_=self.invoke(self.request({'confirmation':json.loads(preview.content)['confirmation']}),restricted=[reservation])
+        payload=json.loads(response.content)
+        self.assertEqual(payload['total_references'],1)
+        self.assertEqual(payload['references'][0]['numero'],'2026-011')
+        self.assertEqual(payload['references'][0]['id'],'reservation-test')
+        self.assertEqual(payload['references'][0]['url'],'/instruction/29859769/')
 
     def test_requires_admin_and_post_confirmation(self):
         request=self.request();request.user.is_superuser=False
         with self.assertRaises(PermissionDenied):documents.supprimer(request,6)
         request=RequestFactory().put('/');request.user=SimpleNamespace(is_authenticated=True,is_superuser=True)
         self.assertEqual(documents.supprimer(request,6).status_code,405)
+
+    def test_reservation_delete_requires_signed_confirmation(self):
+        response=documents.supprimer_reservation(self.request({'confirmation':'invalid'}),6,'reservation-test')
+        self.assertEqual(response.status_code,409)
+
+    def test_reservation_delete_checks_links_and_never_deletes_used_number(self):
+        for used in (False,True):
+            with self.subTest(used=used):
+                token=documents.signing.dumps({'template':6,'reservation':'reservation-test'},salt='supprimer-reservation')
+                reservation=MagicMock()
+                generation=SimpleNamespace(pk=12,id_document=SimpleNamespace(titre='test.docx'),id_dossier=SimpleNamespace(numero=29859769))
+                with patch.object(documents.transaction,'atomic',return_value=nullcontext()), \
+                     patch.object(documents,'get_object_or_404',return_value=reservation), \
+                     patch.object(documents.DocumentNumberReservation.objects,'select_for_update'), \
+                     patch.object(documents.DocumentGeneration.objects,'filter') as linked:
+                    linked.return_value.select_related.return_value=[generation] if used else []
+                    response=documents.supprimer_reservation(self.request({'confirmation':token}),6,'reservation-test')
+                self.assertEqual(response.status_code,409 if used else 200)
+                if used:
+                    reservation.delete.assert_not_called()
+                    self.assertIn('test.docx',json.loads(response.content)['erreur'])
+                else:
+                    reservation.delete.assert_called_once()
+
+    def test_reservation_delete_requires_admin(self):
+        request=self.request({});request.user.is_superuser=False
+        with self.assertRaises(PermissionDenied):
+            documents.supprimer_reservation(request,6,'reservation-test')

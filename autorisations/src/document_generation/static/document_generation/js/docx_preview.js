@@ -342,6 +342,37 @@
             // custom Word styles which do not inherit from it. Make their actual
             // spacing explicit in this display copy; never change the source DOCX.
             const zip=await window.JSZip.loadAsync(blob);
+            // Le lecteur applique les bordures du tableau à chaque cellule et
+            // ignore insideH/insideV. Expliciter les arêtes dans la copie d'affichage.
+            const documentFile=zip.file('word/document.xml');
+            if(documentFile) {
+                const ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+                const xml=new DOMParser().parseFromString(await documentFile.async('string'),'application/xml');
+                const child=(node,name)=>[...node.children].find(item=>item.namespaceURI===ns && item.localName===name);
+                for(const table of xml.getElementsByTagNameNS(ns,'tbl')) {
+                    const borders=child(table,'tblPr') && child(child(table,'tblPr'),'tblBorders');
+                    if(!borders || table.getElementsByTagNameNS(ns,'vMerge').length)continue;
+                    const rows=[...table.children].filter(item=>item.localName==='tr');
+                    rows.forEach((row,rowIndex)=>{
+                        const cells=[...row.children].filter(item=>item.localName==='tc');
+                        cells.forEach((cell,column)=>{
+                            let props=child(cell,'tcPr');
+                            if(!props){props=xml.createElementNS(ns,'w:tcPr');cell.prepend(props);}
+                            let edges=child(props,'tcBorders');
+                            if(!edges){edges=xml.createElementNS(ns,'w:tcBorders');props.append(edges);}
+                            for(const [edge,source] of [['top',rowIndex===0?'top':'insideH'],['bottom',rowIndex===rows.length-1?'bottom':'insideH'],['left',column===0?'left':'insideV'],['right',column===cells.length-1?'right':'insideV']]) {
+                                if(child(edges,edge) || child(edges,edge==='left'?'start':edge==='right'?'end':edge))continue;
+                                const original=child(borders,source) || (source==='left'?child(borders,'start'):source==='right'?child(borders,'end'):null);
+                                const border=xml.createElementNS(ns,`w:${edge}`);
+                                if(original)for(const attr of original.attributes)border.setAttributeNS(attr.namespaceURI,attr.name,attr.value);
+                                else border.setAttributeNS(ns,'w:val','nil');
+                                edges.append(border);
+                            }
+                        });
+                    });
+                }
+                zip.file('word/document.xml',new XMLSerializer().serializeToString(xml));
+            }
             const stylesFile=zip.file('word/styles.xml');
             if(stylesFile) {
                 const ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -371,8 +402,8 @@
                     }
                 }
                 zip.file('word/styles.xml',new XMLSerializer().serializeToString(xml));
-                blob=await zip.generateAsync({type:'blob',mimeType:blob.type});
             }
+            blob=await zip.generateAsync({type:'blob',mimeType:blob.type});
             const missingBox = panel.querySelector('[data-docx-preview-missing]');
             const list = missingBox.querySelector('ul');
             list.replaceChildren();

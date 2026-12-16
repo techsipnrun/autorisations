@@ -5,8 +5,11 @@ document.addEventListener('tracking-sign-request',async event=>{
     const editor=block.querySelector('.document-avec-apercu')?.trackingEditor;
     const message=text=>{if(status)status.textContent=text;};
     if(block.dataset.signing)return;
-    if(editor?.editing){message('Enregistrez ou annulez les modifications de l’aperçu avant de signer.');return;}
-    block.dataset.signing='1';message('');editor?.setSigningState(true,'');
+    block.dataset.signing='1';
+    try {
+        if(editor && !await editor.prepareSigning()) {delete block.dataset.signing;return;}
+    } catch(error) {delete block.dataset.signing;message(error.message);return;}
+    message('');editor?.setSigningState(true,'');
     const popover=block.querySelector('.document-apercu-popover');
     const loading=document.createElement('div'),gif=document.createElement('img');
     loading.className='tracking-sign-loading';loading.setAttribute('role','status');loading.setAttribute('aria-label','Signature en cours');

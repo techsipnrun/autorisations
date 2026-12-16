@@ -9,6 +9,7 @@ class GroupRemovalTests(SimpleTestCase):
         request=RequestFactory().post('/gestion_groupes/',{'action':'remove','type':kind,'groupe_id':'4','user_id':'2'})
         request.user=Mock(id=1,email='member@example.test',is_authenticated=True,is_superuser=False)
         request.user.groups.filter.return_value.exists.return_value=False
+        request.user._instruction_group_names_cache=set()
         return request
 
     def test_group_member_can_remove_others_nonmember_cannot(self):

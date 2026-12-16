@@ -3,6 +3,8 @@ document.addEventListener('DOMContentLoaded',()=>{
     const filenameValues=JSON.parse(document.getElementById('output-filename-values')?.textContent || '{}');
     let refreshNumberChip=()=>{};
     if(filename) {
+        const refreshFilenameVisibility=()=>{filename.hidden=Boolean(filenameValues['document.numero']?.pending);};
+        refreshFilenameVisibility();
         const editor=filename.querySelector('[data-output-editor]'),input=filename.querySelector('[name=output_filename]');
         const raw=()=>[...editor.childNodes].map(node=>{
             if(node.dataset?.variable) return Object.hasOwn(node.dataset,'literalValue') ? node.dataset.literalValue : `{${node.dataset.variable}}`;
@@ -57,6 +59,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                 if(Object.hasOwn(node.dataset,'literalValue'))return;
                 node.replaceWith(chip('document.numero'));
             });
+            refreshFilenameVisibility();
         };
     }
     if(!control) return;

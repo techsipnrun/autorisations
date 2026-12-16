@@ -29,6 +29,7 @@ urlpatterns = [
     path("back-office/documents/templates/creer/", documents.enregistrer, name="back_office_template_creer"),
     path("back-office/documents/templates/<int:template_id>/enregistrer/", documents.enregistrer, name="back_office_template_enregistrer"),
     path("back-office/documents/templates/<int:template_id>/supprimer/", documents.supprimer, name="back_office_template_supprimer"),
+    path("back-office/documents/templates/<int:template_id>/reservations/<uuid:reservation_id>/supprimer/", documents.supprimer_reservation, name="back_office_reservation_supprimer"),
     path("back-office/documents/templates/", documents.catalogue, name="back_office_templates"),
     path("back-office/documents/templates/<int:template_id>/verifier/", documents.verifier, name="back_office_template_verifier"),
     path("back-office/documents/templates/<int:template_id>/obligation/", documents.enregistrer_obligation, name="back_office_template_obligation"),

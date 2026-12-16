@@ -35,7 +35,8 @@ packaging==24.2
 paginate==0.5.7
 pathspec==0.12.1
 platformdirs==4.5.0
-psycopg2==2.9.10
+# psycopg2==2.9.10
+psycopg2-binary==2.9.11
 pyasn1==0.5.1
 pycparser==2.23
 Pygments==2.19.2
@@ -44,7 +45,7 @@ pyspnego==0.12.0
 python-dateutil==2.9.0.post0
 python-dotenv==1.0.1
 pytz==2025.1
-pywin32==311
+pywin32==311; sys_platform == "win32"
 PyYAML==6.0.2
 pyyaml_env_tag==1.1
 requests==2.32.3

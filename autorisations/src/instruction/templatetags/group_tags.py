@@ -11,6 +11,14 @@ from django.db.models import Q
 register = template.Library()
 
 
+def est_chef_de_service(user):
+    return bool(user and user.is_authenticated and 'Chef de service' in _group_names_for_user(user))
+
+
+def chef_concerne(user, dossier):
+    return est_chef_de_service(user) and est_concerne_par_le_dossier(user, dossier)
+
+
 def _group_names_for_user(user):
     """Charge les groupes une seule fois pour l'instance User de la requete."""
     cache_attr = "_instruction_group_names_cache"
@@ -115,7 +123,7 @@ def est_concerne_par_le_dossier(user, dossier):
     
 
     # 5 Vérifie si l’instructeur appartient au groupe instructeur du dossier
-    if ( dossier.id_groupeinstructeur and GroupeinstructeurInstructeur.objects
+    if ( dossier.id_groupeinstructeur_id and GroupeinstructeurInstructeur.objects
         .filter(id_instructeur=instructeur,id_groupeinstructeur=dossier.id_groupeinstructeur).exists()):
          cache[cache_key] = True
          return True
@@ -132,6 +140,13 @@ def est_concerne_par_le_dossier(user, dossier):
 
 
     # 7 sinon → non concerné
+
+    # Les chefs proposés comme valideurs du service sont également concernés.
+    if est_chef_de_service(user):
+        groupe = 'Validant-e SPPN' if dossier.id_demarche.service == 'SPPN' else 'Validant-e SAADD'
+        if groupe in _group_names_for_user(user):
+            cache[cache_key] = True
+            return True
 
     cache[cache_key] = False
     return False
@@ -246,6 +261,8 @@ def est_autorise_a_changer_etape(user, dossier):
     repasser en instruction un dossier archivé.
 
     """
+    if chef_concerne(user, dossier):
+        return True
     # Identification de l'instructeur connecté
     if not user or not user.email:
         return False

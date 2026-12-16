@@ -49,6 +49,9 @@ def signer_for(dossier, user, role):
         raise PermissionDenied
     signer = Instructeur.objects.filter(email__iexact=(user.email or '').strip()).first()
     assigned = bool(signer and ROLES[role].objects.filter(id_dossier=dossier, id_instructeur=signer).exists())
+    if not assigned and signer:
+        from instruction.templatetags.group_tags import chef_concerne
+        assigned = chef_concerne(user, dossier)
     if not assigned and signer and role == 'valideur' and raccourci_signature(dossier):
         assigned = DossierInstructeur.objects.filter(id_dossier=dossier, id_instructeur=signer).exists()
     if not assigned:

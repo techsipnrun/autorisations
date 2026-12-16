@@ -252,9 +252,18 @@ def grouped_property_choices():
             for category in dict.fromkeys(PROPERTY_CATEGORIES.values())]
 
 
-def formulaire_type_error(champ_type, value_type):
+def formulaire_type_error(champ_type, value_type, conversion=None):
     """Vérifier le type déclaré du champ, sans dépendre d'un dossier particulier."""
     import unicodedata
+    if conversion:
+        from .boolean_conversion import validate
+        if value_type != 'BOOLEAN':
+            return 'La conversion Oui/Non exige le type Oui/Non.'
+        try:
+            validate(conversion)
+        except ValueError as exc:
+            return str(exc)
+        return ''
     kind = ''.join(c for c in unicodedata.normalize('NFKD', champ_type or '')
                    if not unicodedata.combining(c)).casefold()
     kind = ''.join(c for c in kind if c.isalnum()).removesuffix('champ')
@@ -300,7 +309,7 @@ def source_errors(balise):
         if any(item.id_champ.id_demarche_id != item.id_demarche_id for item in mappings):
             return ["Un champ source n'appartient pas à sa démarche."]
         return [error for item in mappings if item.id_champ.id_champ_type_id
-                if (error := formulaire_type_error(item.id_champ.id_champ_type.type, balise.type))]
+                if (error := formulaire_type_error(item.id_champ.id_champ_type.type, balise.type, getattr(item, 'conversion_booleenne', None)))]
     return []
 
 
@@ -344,5 +353,9 @@ def resolve_catalogue_source(balise, source):
             raise ValueError(f"Source de formulaire ambiguë pour {balise.code}.")
         value = DossierChamp.objects.filter(id_dossier=source.dossier, id_champ_id=matches[0].id_champ_id).order_by(
             '-date_saisie', '-pk').values_list('valeur', flat=True).first()
+        conversion = getattr(matches[0], 'conversion_booleenne', None)
+        if conversion:
+            from .boolean_conversion import convert
+            return convert(value, conversion)
         return _convert(value, balise)
     raise ValueError(f"La balise {balise.code} doit être saisie par l'instructeur.")
