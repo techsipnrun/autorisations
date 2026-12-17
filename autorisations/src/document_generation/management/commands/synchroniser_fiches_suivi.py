@@ -22,7 +22,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         if not enabled():
-            raise CommandError('Réservé à la DEV avec FICHE_SUIVI_ENABLED=true après application des scripts SQL.')
+            raise CommandError('Activez FICHE_SUIVI_ENABLED=true après application des scripts SQL.')
         if not 1 <= options['limit'] <= 100:
             raise CommandError('--limit doit être compris entre 1 et 100.')
         if (options['demander'] or options['reprendre']) and options['dossier'] is None:

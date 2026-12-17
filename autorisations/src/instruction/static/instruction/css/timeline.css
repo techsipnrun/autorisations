@@ -16,6 +16,28 @@
     width: 25rem;
 }
 
+@media (max-width: 1600px) {
+    body:has(#left-sidebar) :is(.page_instruction_dossier, .page_preinstruction_dossier) {
+        margin-left: 80px;
+    }
+    .sidebar-hover-zone:not(.expanded) { width: 80px; }
+    .sidebar-hover-zone:not(.expanded) .sidebar-header { padding-right: 0; }
+    .sidebar-hover-zone:not(.expanded) .timeline-logo {
+        right: calc(50% - 20px);
+        width: 40px;
+        height: 40px;
+        object-fit: contain;
+    }
+    .sidebar-hover-zone:not(.expanded) .timeline-vertical-line { right: calc(50% - 2.5px); }
+    .sidebar-hover-zone:not(.expanded) .action-logo {
+        top: calc(2.4rem + 7px);
+        right: calc(50% - 28px);
+        width: 56px;
+        height: 56px;
+        object-fit: contain;
+    }
+}
+
 .faded {
     position: relative;
     /* Atténuer le groupe entier : aucun bouton ne peut échapper à l'effet
@@ -87,7 +109,7 @@
     background-color: #337648;
     height: calc(100vh - 160px);
     padding: 30px 1rem 200px 1rem;
-    gap: 3rem;
+    gap: 2rem;
     box-sizing: border-box;
     position: relative;
 }
@@ -154,6 +176,14 @@
     font-size: 1.2rem;
     font-weight: bold;
     text-transform: uppercase;
+}
+
+.timeline-action.timeline-action-long {
+    font-size: 1.1rem;
+}
+
+.timeline-action.timeline-action-very-long {
+    font-size: .9rem;
 }
 
 .small-text-desc {

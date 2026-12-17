@@ -302,14 +302,41 @@ def source_errors(balise):
         return ["Le mode et l'origine de la valeur sont incohérents."]
     if source == Balise.Source.AGIDA:
         return [] if balise.source_propriete in AVAILABLE_PROPERTIES else ["Information AGIDA non disponible."]
+    if source == Balise.Source.CALCULEE:
+        mappings=list(balise.sources_champs.all())
+        if balise.type != 'BOOLEAN':return ['La règle « Deux dates sont le même jour » exige le type Oui/Non.']
+        if not mappings:return ['Choisissez deux champs date/heure par démarche.']
+        errors=[]
+        for item in mappings:
+            if not item.id_champ_secondaire_id:
+                errors.append('Choisissez le second champ date/heure.');continue
+            for field in (item.id_champ,item.id_champ_secondaire):
+                if field.id_demarche_id != item.id_demarche_id:errors.append('Le champ doit appartenir à la démarche.')
+                if not date_field_type(field.id_champ_type.type):errors.append('Choisissez uniquement des champs date ou date/heure.')
+        return errors
     if source == Balise.Source.FORMULAIRE:
         mappings = list(balise.sources_champs.all())
         if not mappings:
             return ["Aucun champ de formulaire configuré."]
         if any(item.id_champ.id_demarche_id != item.id_demarche_id for item in mappings):
             return ["Un champ source n'appartient pas à sa démarche."]
-        return [error for item in mappings if item.id_champ.id_champ_type_id
-                if (error := formulaire_type_error(item.id_champ.id_champ_type.type, balise.type, getattr(item, 'conversion_booleenne', None)))]
+        errors=[]
+        for item in mappings:
+            rule=getattr(item,'conversion_booleenne',None)
+            if isinstance(rule,dict) and rule.get('condition')=='compare':
+                if item.id_champ_id==item.id_champ_secondaire_id:
+                    errors.append('Choisissez un second champ différent du premier.');continue
+                if balise.type!='BOOLEAN' or not item.id_champ_secondaire_id:
+                    errors.append('Une comparaison exige deux champs et le type Oui/Non.');continue
+                if item.id_champ_secondaire.id_demarche_id!=item.id_demarche_id:
+                    errors.append('Le second champ doit appartenir à la démarche.');continue
+                from .field_comparison import validate
+                try:validate(rule,item.id_champ.id_champ_type.type,item.id_champ_secondaire.id_champ_type.type)
+                except ValueError as exc:errors.append(str(exc))
+            elif item.id_champ.id_champ_type_id:
+                error=formulaire_type_error(item.id_champ.id_champ_type.type,balise.type,rule)
+                if error:errors.append(error)
+        return errors
     return []
 
 
@@ -338,6 +365,10 @@ def _convert(value, balise):
         raise ValueError(f"La réponse du formulaire pour {balise.code} ne correspond pas au type {balise.type}.") from exc
 
 
+def date_field_type(value):
+    return ''.join(c for c in (value or '').casefold() if c.isalnum()).removesuffix('champ') in ('date','datetime','datetimefield','datetimepicker','dateheure')
+
+
 def resolve_catalogue_source(balise, source):
     errors = source_errors(balise)
     if errors:
@@ -345,6 +376,14 @@ def resolve_catalogue_source(balise, source):
     if not balise.source or balise.source == Balise.Source.AGIDA:
         value = AVAILABLE_PROPERTIES[balise.source_propriete or balise.code](source)
         return _convert(value, balise) if balise.type == Balise.Type.DATE else value
+    if balise.source == Balise.Source.CALCULEE:
+        matches=[item for item in balise.sources_champs.all() if item.id_demarche_id==source.dossier.id_demarche_id]
+        if not matches:return None
+        if len(matches)!=1:raise ValueError('Source calculée ambiguë.')
+        from .same_day import same_day
+        values=[DossierChamp.objects.filter(id_dossier=source.dossier,id_champ_id=pk).order_by('-date_saisie','-pk').values_list('valeur',flat=True).first()
+                for pk in (matches[0].id_champ_id,matches[0].id_champ_secondaire_id)]
+        return same_day(*values)
     if balise.source == Balise.Source.FORMULAIRE:
         matches = [item for item in balise.sources_champs.all() if item.id_demarche_id == source.dossier.id_demarche_id]
         if not matches:
@@ -355,6 +394,10 @@ def resolve_catalogue_source(balise, source):
             '-date_saisie', '-pk').values_list('valeur', flat=True).first()
         conversion = getattr(matches[0], 'conversion_booleenne', None)
         if conversion:
+            if conversion.get('condition')=='compare':
+                second=DossierChamp.objects.filter(id_dossier=source.dossier,id_champ_id=matches[0].id_champ_secondaire_id).order_by('-date_saisie','-pk').values_list('valeur',flat=True).first()
+                from .field_comparison import compare
+                return compare(value,second,conversion,matches[0].id_champ.id_champ_type.type,matches[0].id_champ_secondaire.id_champ_type.type)
             from .boolean_conversion import convert
             return convert(value, conversion)
         return _convert(value, balise)

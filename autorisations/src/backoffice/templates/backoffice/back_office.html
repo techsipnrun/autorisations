@@ -26,9 +26,9 @@
     <script src="https://unpkg.com/leaflet.browser.print/dist/leaflet.browser.print.min.js" defer></script>
     <script src="{% static 'instruction/js/cartographie.js' %}?v=5" defer></script>
     <script src="{% static 'backoffice/js/back_office_cartographie.js' %}?v=13" defer></script>
-{% if generation_documents_dev %}<link rel="stylesheet" href="{% static 'backoffice/css/back_office_documents.css' %}?v=53"><script src="{% static 'backoffice/js/back_office_documents.js' %}?v=41" defer></script>{% endif %}
+{% if generation_documents_dev %}<link rel="stylesheet" href="{% static 'backoffice/css/back_office_documents.css' %}?v=55"><script src="{% static 'backoffice/js/back_office_documents.js' %}?v=41" defer></script>{% endif %}
 <link rel="stylesheet" href="{% static 'backoffice/css/back_office_utilisateurs.css' %}?v=1">
-<script src="{% static 'backoffice/js/back_office_utilisateurs.js' %}?v=1" defer></script>
+<script src="{% static 'backoffice/js/back_office_utilisateurs.js' %}?v=2" defer></script>
 </head>
 <body>
     <div class="back-office-layout">
@@ -40,7 +40,12 @@
 
             <p class="back-office-nav-title">Administration</p>
             <nav class="back-office-nav" aria-label="Rubriques du Back Office">
-                <button type="button" class="back-office-nav-item" data-section="utilisateurs"><span class="back-office-nav-dot"></span>Utilisateurs</button>
+                <div class="back-office-nav-group">
+                    <button type="button" class="back-office-nav-item" data-section="utilisateurs" aria-expanded="false" aria-controls="back-office-utilisateurs-nav"><span class="back-office-nav-dot"></span>Utilisateurs<span class="back-office-nav-chevron" aria-hidden="true">›</span></button>
+                    <div id="back-office-utilisateurs-nav" class="back-office-nav-submenu" hidden>
+                        <button type="button" class="back-office-nav-subitem" data-section="utilisateurs">Signatures</button>
+                    </div>
+                </div>
                 <button type="button" class="back-office-nav-item is-active" data-section="services-externes">
                     <span class="back-office-nav-dot"></span>Services externes
                 </button>
@@ -451,7 +456,7 @@
                 {% include "backoffice/back_office_balises.html" %}
                 {% include "backoffice/back_office_tags.html" %}
                 <script src="{% static 'backoffice/js/back_office_tags.js' %}?v=20" defer></script>
-                <script src="{% static 'backoffice/js/back_office_balises.js' %}?v=27" defer></script>
+                <script src="{% static 'backoffice/js/back_office_balises.js' %}?v=30" defer></script>
             {% endif %}
             {% include "backoffice/back_office_utilisateurs.html" %}
         </main>
@@ -466,6 +471,10 @@
             const sectionValide = document.querySelector(`[data-panel="${section}"]`) ? section : 'services-externes';
             const estDemarche = sectionValide === 'demarche';
             const estCarto = sectionValide === 'carto';
+            const estUtilisateurs=sectionValide==='utilisateurs';
+            document.getElementById('back-office-utilisateurs-nav').hidden=!estUtilisateurs;
+            document.querySelector('.back-office-nav-item[data-section="utilisateurs"]').setAttribute('aria-expanded',String(estUtilisateurs));
+            document.querySelector('#back-office-utilisateurs-nav button').classList.toggle('is-active',estUtilisateurs);
             const documentsNav = document.getElementById('back-office-documents-nav');
             if (documentsNav) {
                 const estDocuments = ['documents', 'balises', 'tags'].includes(sectionValide);
@@ -517,6 +526,9 @@
 
         function etatDepuisUrl() {
             const fragment = window.location.hash.replace(/^#/, '');
+            if(['utilisateurs','utilisateurs/signatures'].includes(fragment)) {
+                afficherBackOffice('utilisateurs');return;
+            }
             if (/^documents\/tags(?:[/?].*)?$/.test(fragment)) {
                 afficherBackOffice('tags');
                 return;
@@ -555,6 +567,7 @@
         }
 
         function naviguerBackOffice(section, demarcheId = null, vueCarto = 'catalogue') {
+            if(section==='utilisateurs') {window.location.hash='utilisateurs/signatures';afficherBackOffice('utilisateurs');return;}
             if(section==='balises') {window.location.hash='documents/balises';afficherBackOffice('balises');return;}
             if(section==='tags') {window.location.hash='documents/tags';afficherBackOffice('tags');return;}
             if (section === 'documents') {

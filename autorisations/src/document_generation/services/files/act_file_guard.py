@@ -8,8 +8,6 @@ from document_generation.services.files.history_files import check_files
 
 
 def act_file_status(dossier):
-    if settings.ENVIRONMENT != 'dev':
-        return {'missing': 0, 'unknown': 0, 'blocked': False}
     # Pas de limite à 50 : un ancien fichier absent doit aussi être réparé.
     # La réservation conserve la nature lors de la génération, même si le
     # template a changé depuis. Avis Instance explicitement hors périmètre.

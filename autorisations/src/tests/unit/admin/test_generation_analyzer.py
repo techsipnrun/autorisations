@@ -146,14 +146,13 @@ class TemplateAnalyzerTests(SimpleTestCase):
         lookup.assert_called_once_with(Balise.perimetre(), code__in={"dossier.numero"})
 
     @override_settings(ENVIRONMENT="prod")
-    def test_prod_refusee_avant_tout_acces(self):
-        with self.assertRaisesRegex(ValueError, "dev"):
-            self.analyzer.analyze(DocumentTemplate(chemin_relatif="test_generation.docx"))
+    def test_production_autorisee_prod_refusee_avant_tout_acces(self):
+        self.test_catalogue_sql_uniquement_en_lecture()
 
     @override_settings(ENVIRONMENT="dev")
     def test_nas_dev_ouvert_en_lecture_seule(self):
         data = word_bytes("{{ dossier.numero }}")
-        with patch("document_generation.services.template_path.dotenv_values", return_value={"NAS_ROOT": r"\\serveur\dev"}), patch(
+        with patch("document_generation.services.files.output.active_nas_root", return_value=r"\\serveur\dev"), patch(
             "document_generation.services.template_path.smbclient.open_file", mock_open(read_data=data)
         ) as opened, patch("document_generation.services.analyzer.Balise.objects.filter", return_value=MagicMock(prefetch_related=MagicMock(return_value=self.catalogue))):
             report = self.analyzer.analyze(DocumentTemplate(chemin_relatif="test_generation.docx"))
@@ -162,7 +161,7 @@ class TemplateAnalyzerTests(SimpleTestCase):
 
     @override_settings(ENVIRONMENT="dev")
     def test_antislashs_doubles_du_env_normalises(self):
-        with patch("document_generation.services.template_path.dotenv_values", return_value={"NAS_ROOT": "\\\\\\\\serveur\\\\dev\\\\"}), patch(
+        with patch("document_generation.services.files.output.active_nas_root", return_value="\\\\\\\\serveur\\\\dev\\\\"), patch(
             "document_generation.services.template_path.smbclient.open_file", mock_open(read_data=word_bytes("Texte fixe"))
         ) as opened, patch("document_generation.services.analyzer.Balise.objects.filter", return_value=MagicMock(prefetch_related=MagicMock(return_value=[]))):
             self.analyzer.analyze(DocumentTemplate(chemin_relatif="test_generation.docx"))
@@ -170,7 +169,7 @@ class TemplateAnalyzerTests(SimpleTestCase):
 
     @override_settings(ENVIRONMENT="dev")
     def test_erreur_lecture_rapportee(self):
-        with patch("document_generation.services.template_path.dotenv_values", return_value={"NAS_ROOT": r"\\serveur\dev"}), patch(
+        with patch("document_generation.services.files.output.active_nas_root", return_value=r"\\serveur\dev"), patch(
             "document_generation.services.template_path.smbclient.open_file", side_effect=PermissionError
         ):
             report = self.analyzer.analyze(DocumentTemplate(chemin_relatif="test_generation.docx"))

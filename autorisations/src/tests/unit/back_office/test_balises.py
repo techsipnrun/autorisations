@@ -44,12 +44,8 @@ class BackofficeBalisesTests(SimpleTestCase):
         for view, args in [(balises.catalogue,()),(balises.champs,(14,))]:
             with self.assertRaises(PermissionDenied):
                 view(self.request(admin=False),*args)
-            with override_settings(ENVIRONMENT='prod'), self.assertRaises(Http404):
-                view(self.request(),*args)
         with self.assertRaises(PermissionDenied):
             balises.enregistrer(self.request(post=True,admin=False))
-        with override_settings(ENVIRONMENT='prod'), self.assertRaises(Http404):
-            balises.enregistrer(self.request(post=True))
 
     def test_ecritures_refusees_en_get(self):
         self.assertEqual(balises.enregistrer(self.request()).status_code,405)

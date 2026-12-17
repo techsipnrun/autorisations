@@ -43,7 +43,7 @@ document.addEventListener('DOMContentLoaded',()=>{
         q('[data-user-date]').textContent=selected.date?`Mise à jour le ${new Date(selected.date).toLocaleString('fr-FR')}`:'';
     }
     async function load(){
-        if(location.hash!=='#utilisateurs' || loaded || busy)return;
+        if(!['#utilisateurs','#utilisateurs/signatures'].includes(location.hash) || loaded || busy)return;
         busy=true;message('Chargement des utilisateurs…');
         try{rows=(await json(panel.dataset.url)).utilisateurs;loaded=true;message('');}
         catch(error){message(error.message,true);}

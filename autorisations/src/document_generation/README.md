@@ -1749,3 +1749,10 @@ repris lors de la consultation ou par une tache planifiee :
 ```console
 python manage.py exporter_fiches_suivi_pdf
 ```
+
+
+### Activation en production
+
+Les modules de documents, numérotation, préparation manuelle et conversion PDF sont disponibles en DEV et PROD. Le NAS est lu dans `.env.<DJANGO_ENV>` ; les racines DEV et PROD doivent rester distinctes. Aucun repli vers le NAS DEV en production. La fiche de suivi reste commandée par `FICHE_SUIVI_ENABLED` (false par défaut).
+
+Avant activation : appliquer les scripts SQL de schéma puis 0099 avec le compte applicatif cible, installer LibreOffice et les polices, vérifier les droits NAS, lancer les vérifications Django et collectstatic, puis redémarrer Gunicorn. Les commandes de prototype et de maintenance DEV conservent leurs restrictions.

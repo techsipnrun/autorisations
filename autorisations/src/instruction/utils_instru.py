@@ -82,7 +82,7 @@ def changer_etape_si_differente(dossier, nom_etape, user, request, *, notify_aft
             dossier.date_fin_instruction = timezone.now()
             
         from django.conf import settings as django_settings
-        if (django_settings.ENVIRONMENT == 'dev' and ancienne_etape.etape == 'En instruction'
+        if (ancienne_etape.etape == 'En instruction'
                 and nouvelle_etape.etape != 'En instruction'):
             from django.db import transaction
             from document_generation.services.files.manual_act import finish_instruction

@@ -17,7 +17,7 @@ LEASE = timedelta(minutes=15)
 
 
 def enabled():
-    return settings.ENVIRONMENT == 'dev' and getattr(settings, 'FICHE_SUIVI_ENABLED', False)
+    return getattr(settings, 'FICHE_SUIVI_ENABLED', False)
 
 
 def request_sync(dossier_id, *, existing_only=False):

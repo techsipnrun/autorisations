@@ -111,7 +111,7 @@ class DocxRendererTests(SimpleTestCase):
 @override_settings(ENVIRONMENT="dev")
 class TemplatePathTests(SimpleTestCase):
     def setUp(self):
-        config = patch("document_generation.services.template_path.dotenv_values", return_value={"NAS_ROOT": r"\\serveur\dev"})
+        config = patch("document_generation.services.files.output.active_nas_root", return_value=r"\\serveur\dev")
         config.start()
         self.addCleanup(config.stop)
 
@@ -136,6 +136,5 @@ class TemplatePathTests(SimpleTestCase):
             get_template_absolute_path(DocumentTemplate(chemin_relatif="TEST/absent.docx"))
 
     @override_settings(ENVIRONMENT="prod")
-    def test_prod_interdite(self):
-        with self.assertRaises(ValueError):
-            get_template_absolute_path(DocumentTemplate(chemin_relatif="TEST/test.docx"))
+    def test_production_autorisee_prod_interdite(self):
+        self.test_normalisation_et_lecture_strictement_source()

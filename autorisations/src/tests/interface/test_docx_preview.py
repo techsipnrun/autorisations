@@ -35,14 +35,31 @@ class DocxPreviewTests(SimpleTestCase):
         explicit = document.add_paragraph('Espacement volontaire', style='StandardSansHeritage')
         explicit.paragraph_format.space_after = Pt(18)
         from docx.oxml import OxmlElement
+        header=document.sections[0].header.paragraphs[0]
+        for kind,text in [('begin',None),('instruction',' PAGE '),('separate',None),('value','2'),('end',None)]:
+            element=OxmlElement('w:instrText' if kind=='instruction' else 'w:t' if kind=='value' else 'w:fldChar')
+            if text is not None:element.text=text
+            else:element.set(qn('w:fldCharType'),kind)
+            header.add_run()._r.append(element)
+        stale=document.add_paragraph('Avant ancien repere de pagination')
+        stale.add_run()._r.append(OxmlElement('w:lastRenderedPageBreak'))
+        stale.add_run(' Apres ancien repere de pagination')
         table=document.add_table(rows=2, cols=1)
         borders=OxmlElement('w:tblBorders')
         for edge in ('top','bottom','left','right','insideH','insideV'):
             border=OxmlElement('w:'+edge)
             border.set(qn('w:val'),'nil' if edge.startswith('inside') else 'single')
-            border.set(qn('w:sz'),'8');borders.append(border)
+            border.set(qn('w:sz'),'8');border.set(qn('w:color'),'000000');borders.append(border)
         table._tbl.tblPr.append(borders)
         table.cell(0,0).text='Encadre haut';table.cell(1,0).text='Encadre bas'
+        for label in ('Copies test','DEAL test','ONF test'):
+            paragraph=document.add_paragraph(label)
+            frame=OxmlElement('w:pBdr')
+            for edge in ('top','bottom','left','right'):
+                border=OxmlElement('w:'+edge)
+                border.set(qn('w:val'),'single');border.set(qn('w:sz'),'4');border.set(qn('w:color'),'000000')
+                frame.append(border)
+            paragraph._p.get_or_add_pPr().append(frame)
         document.add_page_break()
         document.add_paragraph('Deuxieme page')
         document.add_page_break()
@@ -128,13 +145,26 @@ class DocxPreviewTests(SimpleTestCase):
                 await new Promise(resolve=>setTimeout(resolve,800));
                 if(requests!==2) throw new Error('Requete dupliquee sans changement');
                 const frame=content.querySelector('iframe');
+                if(frame.contentDocument.querySelectorAll('section.docx').length!==3)throw new Error('Ancien repere Word interprete comme un saut de page');
+                [...frame.contentDocument.querySelectorAll('section.docx')].forEach((page,i)=>{
+                    if(page.querySelector('header').textContent.trim()!==String(i+1))throw new Error('Numero de page incorrect');
+                });
                 if(!frame?.contentDocument.body.textContent.includes('Projet de test DOCX')) throw new Error('Rendu DOCX absent: '+document.querySelector('[data-docx-preview-error]').textContent);
                 if(frame.getAttribute('sandbox')!=='allow-same-origin allow-modals') throw new Error('Isolation absente');
                 const paragraphs=[...frame.contentDocument.querySelectorAll('p')];
+                const framed=paragraphs.filter(p=>['Copies test','DEAL test','ONF test'].includes(p.textContent));
+                if(framed.length!==3)throw new Error('Paragraphes encadres absents');
+                for(let i=0;i<framed.length;i++) {
+                    const style=getComputedStyle(framed[i]);
+                    if(i>0 && style.borderTopStyle!=='none')throw new Error('Trait interieur haut du paragraphe');
+                    if(i<2 && style.borderBottomStyle!=='none')throw new Error('Trait interieur bas du paragraphe');
+                    if(style.borderLeftStyle==='none' || style.borderRightStyle==='none')throw new Error('Bordure laterale perdue');
+                }
+                if(getComputedStyle(framed[0]).borderTopStyle==='none' || getComputedStyle(framed[2]).borderBottomStyle==='none')throw new Error('Contour des paragraphes perdu');
                 const cells=[...frame.contentDocument.querySelectorAll('td')];
                 if(cells.length!==2)throw new Error('Tableau de test absent');
                 if(getComputedStyle(cells[0]).borderBottomStyle!=='none' || getComputedStyle(cells[1]).borderTopStyle!=='none')throw new Error('Bordure interieure parasite');
-                if(getComputedStyle(cells[0]).borderTopStyle==='none' || getComputedStyle(cells[1]).borderBottomStyle==='none')throw new Error('Contour du tableau perdu');
+                if(getComputedStyle(cells[0]).borderTopStyle==='none' || getComputedStyle(cells[1]).borderBottomStyle==='none')throw new Error('Contour du tableau perdu '+cells.map(c=>c.outerHTML).join(' | '));
                 const compact=paragraphs.find(p=>p.textContent==='Vu sans espacement herite');
                 const spaced=paragraphs.find(p=>p.textContent==='Espacement volontaire');
                 if(!compact || parseFloat(frame.contentWindow.getComputedStyle(compact).marginBottom)>0.1) throw new Error('Espacement Normal applique au style sans heritage');

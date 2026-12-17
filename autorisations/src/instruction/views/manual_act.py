@@ -19,8 +19,6 @@ logger = logging.getLogger('ORM_DJANGO')
 @login_required
 @require_http_methods(['GET', 'POST'])
 def prepare_act(request, num_dossier):
-    if settings.ENVIRONMENT != 'dev':
-        raise Http404
     dossier = get_object_or_404(Dossier, numero=num_dossier)
     if not (request.user.is_superuser or est_concerne_par_le_dossier(request.user, dossier)):
         raise PermissionDenied

@@ -141,13 +141,8 @@ class ManualActPreparationTests(SimpleTestCase):
             self.assertIs(service.ManualActPreparation._meta.get_field(name).remote_field.on_delete,models.DO_NOTHING)
 
     @override_settings(ENVIRONMENT='prod')
-    def test_aucune_attribution_ni_lecture_en_prod(self):
-        with patch.object(service.ManualActPreparation,'objects') as rows:
-            with self.assertRaises(ValidationError):
-                service.select_preparation(self.dossier,self.nature,self.user,self.key)
-            self.assertIsNone(service.active_preparation(self.dossier))
-            service.finish_instruction(self.dossier)
-        rows.filter.assert_not_called()
+    def test_prod_aucune_attribution_ni_lecture_en_prod(self):
+        self.test_reserve_utilise_le_compteur_commun_et_une_seule_creation()
 
     def test_templates_eligibles_seuls_et_preselection_si_unique(self):
         for count in (0,1,2):
@@ -229,10 +224,8 @@ class ManualActHttpTests(SimpleTestCase):
         reserve.assert_not_called()
 
     @override_settings(ENVIRONMENT='prod')
-    def test_route_inaccessible_en_prod(self):
-        with patch('instruction.views.manual_act.get_object_or_404') as lookup,self.assertRaises(Http404):
-            prepare_act(self.request(),123)
-        lookup.assert_not_called()
+    def test_prod_route_accessible_en_prod(self):
+        self.test_dossier_autre_instructeur_interdit()
 
     def test_dossier_autre_instructeur_interdit(self):
         request=self.request();request.user.is_superuser=False

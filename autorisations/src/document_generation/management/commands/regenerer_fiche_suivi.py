@@ -17,7 +17,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         if not enabled():
-            raise CommandError('Réservé à la DEV avec FICHE_SUIVI_ENABLED=true.')
+            raise CommandError('Activez FICHE_SUIVI_ENABLED=true.')
         try:
             row = FicheSuivi.objects.get(id_dossier__numero=options['dossier'])
         except FicheSuivi.DoesNotExist as exc:

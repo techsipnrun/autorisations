@@ -142,7 +142,6 @@ class DocumentNumberTests(SimpleTestCase):
         self.assertEqual(links.call_args.kwargs['id_document__id_nature_id'],3)
 
     def test_production_et_nature_non_numerotee_refusees(self):
-        with override_settings(ENVIRONMENT='prod'),self.assertRaises(ValidationError):numbers.choose_number(self.request,self.dossier,self.template)
         self.nature.est_acte=False
         with self.assertRaises(ValidationError):numbers.choose_number(self.request,self.dossier,self.template)
 

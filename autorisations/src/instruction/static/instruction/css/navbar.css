@@ -83,6 +83,24 @@ body:has(#dn-api-unavailable-warning:not([hidden])) .breadcrumb {
 .logo_parc_navbar{
   height: 100%;
   display: flex;
+  flex-shrink: 0;
+}
+
+.navbar-agida-logo {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    padding: .5rem;
+    width: 178.29px;
+    height: 100%;
+    margin-right: .5rem;
+}
+
+.navbar-agida-logo img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
 }
 
 .vert {
@@ -121,6 +139,8 @@ body:has(#dn-api-unavailable-warning:not([hidden])) .breadcrumb {
 }
 
 .navigation_links li {
+    position: relative;
+    transition: background-color 150ms ease;
     padding: 15px;
     cursor: pointer;
     display: flex;
@@ -135,9 +155,17 @@ body:has(#dn-api-unavailable-warning:not([hidden])) .breadcrumb {
 }
 
 .navigation_links li:not(.active):hover{
-    background-color: rgb(247, 245, 245);
-    transform: scale(1.02);
-    transition: transform 0.2s ease-in-out;
+    background-color: #eaf1ec;
+}
+
+.navigation_links > a:focus-visible {
+    outline: 2px solid #006131;
+    outline-offset: 3px;
+    border-radius: 5px 5px 0 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .navigation_links li { transition: none; }
 }
 
 .navigation_links a {
@@ -194,7 +222,7 @@ body:has(#dn-api-unavailable-warning:not([hidden])) .breadcrumb {
 }
 
 .navigation_links .notif_pastille:hover {
-    transform: scale(1.1); /* petit effet zoom au survol */
+    transform: none;
     box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
 }
 

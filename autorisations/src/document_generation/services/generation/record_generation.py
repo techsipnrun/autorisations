@@ -17,8 +17,6 @@ logger = logging.getLogger('document_generation.services.record_generation')
 
 class RecordGenerationService:
     def save(self, buffer, template, dossier, user, context, template_bytes, *, number_reservation=None, filename_pattern=None):
-        if settings.ENVIRONMENT != 'dev':
-            raise DocumentOutputError('La génération est disponible uniquement en dev.')
         # Vérifier le schéma et les référentiels avant de créer un fichier.
         try:
             DocumentGeneration.objects.values_list('file_corrections', 'id_numero', 'circuit_events').first()

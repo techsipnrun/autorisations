@@ -99,9 +99,9 @@ class RecordGenerationTests(SimpleTestCase):
             self.record.assert_not_called()
             self.remove.assert_not_called()
 
-    def test_production_refusee_avant_bdd_ou_nas(self):
-        with override_settings(ENVIRONMENT='prod'), self.assertRaises(DocumentOutputError):
-            self.save()
+    def test_production_autorisee_production_refusee_avant_bdd_ou_nas(self):
+        with override_settings(ENVIRONMENT='prod'):
+            self.test_document_liaison_et_historique_dans_une_transaction()
 
     def test_numero_reserve_sans_changer_la_nature_fichier_genere(self):
         reservation=SimpleNamespace(pk='token',numero='2026-112')

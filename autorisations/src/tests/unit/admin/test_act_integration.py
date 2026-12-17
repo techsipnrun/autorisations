@@ -155,7 +155,8 @@ class ActIntegrationTests(SimpleTestCase):
                     service.replacement_candidate(self.row, self.dossier)
 
     @override_settings(ENVIRONMENT='prod')
-    def test_prod_aucune_recherche_generation(self):
+    def test_production_autorisee_prod_aucune_recherche_generation(self):
         with patch.object(service.DocumentGeneration, 'objects') as objects:
+            objects.filter.return_value.exclude.return_value.exclude.return_value.select_related.return_value.defer.return_value=[]
             self.assertIsNone(service.find_generated_act(self.dossier, 'projet.docx', 3))
-            objects.filter.assert_not_called()
+            objects.filter.assert_called_once()

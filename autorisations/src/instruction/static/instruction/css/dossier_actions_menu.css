@@ -121,7 +121,7 @@
     margin: 0;
 }
 .dossier-actions-menu > .dossier-action-generer { margin-top: .2rem; }
-@media(min-width:1200px) {
+@media(min-width:1601px) {
     .formulaire { --dossier-actions-width: 10rem; }
     .dossier-actions-menu .btn-copy-dossier,
     .dossier-actions-menu .btn-notifier-agents,
@@ -134,4 +134,21 @@
         height: clamp(24px, 1.2vw, 29px);
         flex-basis: clamp(24px, 1.2vw, 29px);
     }
+}
+
+/* Les portables gardent des actions compactes au zoom navigateur normal. */
+@media(max-width:1600px) {
+    .formulaire .dossier-form-header > h1,
+    .formulaire > h1,
+    .formulaire .dossier-title-row > h1,
+    .formulaire_dm h1 {
+        font-size:1.3rem;
+        line-height:1.35;
+    }
+}
+@media(max-width:1300px) {
+    .formulaire .dossier-form-header > h1,
+    .formulaire > h1,
+    .formulaire .dossier-title-row > h1,
+    .formulaire_dm h1 {font-size:1.2rem;}
 }

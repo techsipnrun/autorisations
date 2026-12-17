@@ -73,6 +73,7 @@ class Balise(models.Model):
     class Source(models.TextChoices):
         AGIDA = "AGIDA", "Information AGIDA"
         FORMULAIRE = "FORMULAIRE", "Champ de formulaire"
+        CALCULEE = "CALCULEE", "Valeur calculée"
         MANUELLE = "MANUELLE", "Saisie instructeur"
     class Mode(models.TextChoices):
         CONNUE = "CONNUE", "Connue"
@@ -112,7 +113,7 @@ class Balise(models.Model):
     def perimetre(template=None):
         scope = Q(source='AGIDA', id_template__isnull=True)
         if template is not None and template.pk:
-            scope |= Q(id_template_id=template.pk, source__in=['FORMULAIRE', 'MANUELLE'])
+            scope |= Q(id_template_id=template.pk, source__in=['FORMULAIRE', 'MANUELLE', 'CALCULEE'])
         return scope
 
     def clean(self):
@@ -120,7 +121,7 @@ class Balise(models.Model):
         if self.source == self.Source.AGIDA:
             if self.id_template_id:
                 raise ValidationError({'id_template': 'Une balise AGIDA est globale et ne doit pas être rattachée à un template.'})
-        elif self.source in (self.Source.FORMULAIRE, self.Source.MANUELLE) and not self.id_template_id:
+        elif self.source in (self.Source.FORMULAIRE, self.Source.MANUELLE, self.Source.CALCULEE) and not self.id_template_id:
             raise ValidationError({'id_template': 'Choisissez le template auquel appartient cette balise.'})
         if self.code and self.source:
             others = Balise.objects.filter(code=self.code).exclude(pk=self.pk)
@@ -175,6 +176,8 @@ class Balise(models.Model):
 
 
 class BaliseSourceChamp(models.Model):
+    id_champ_secondaire = models.ForeignKey('autorisations.Champ', models.RESTRICT, null=True, blank=True,
+        db_column='id_champ_secondaire', related_name='+')
     conversion_booleenne = models.JSONField(default=dict, blank=True)
     id = models.AutoField(primary_key=True)
     id_balise = models.ForeignKey(Balise, models.CASCADE, db_column="id_balise", related_name="sources_champs")

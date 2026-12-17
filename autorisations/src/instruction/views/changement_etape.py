@@ -53,10 +53,8 @@ loggerDS = logging.getLogger("API_DS")
 
 
 def _verifier_fichiers_generes_actes(request, dossier):
-    # Import différé : le module de génération reste limité au développement.
+    # Import différé pour les contrôles des documents générés.
     from django.conf import settings as django_settings
-    if django_settings.ENVIRONMENT != 'dev':
-        return None
     from django.db import DatabaseError
     from document_generation.services.files.act_file_guard import act_file_status, blocked_message
     from document_generation.services.files.act_integration import find_generated_act, replacement_candidate
@@ -88,8 +86,6 @@ def _verifier_fichiers_generes_actes(request, dossier):
 
 def _integrer_fichier_acte_genere(dossier, filename, nature, statut, file_format, *, request=None):
     from django.conf import settings as django_settings
-    if django_settings.ENVIRONMENT != 'dev':
-        return None
     from document_generation.services.files.act_integration import integrate_generated_act
     generated = integrate_generated_act(dossier, filename, nature, statut, file_format,
         replace_document_id=request.POST.get('generated_act_replace_id') if request else None,
@@ -1799,12 +1795,11 @@ def _repasser_en_instruction_impl(request):
     # dans le dossier Work ne sont volontairement pas supprimés.
     from django.conf import settings as django_settings
     projets_lies = DossierDocument.objects
-    if django_settings.ENVIRONMENT == 'dev':
-        # Une génération doit rester traçable et réutilisable avec son numéro.
-        Document.objects.filter(generation__id_dossier=dossier, id_nature__est_acte=True).filter(
-            Q(id_statut__isnull=True) | ~Q(id_statut__statut__iexact='Envoyé'),
-        ).update(id_statut=None)
-        projets_lies = projets_lies.exclude(id_document__generation__isnull=False)
+    # Une génération doit rester traçable et réutilisable avec son numéro.
+    Document.objects.filter(generation__id_dossier=dossier, id_nature__est_acte=True).filter(
+        Q(id_statut__isnull=True) | ~Q(id_statut__statut__iexact='Envoyé'),
+    ).update(id_statut=None)
+    projets_lies = projets_lies.exclude(id_document__generation__isnull=False)
     projets_acte_a_supprimer = list(
         projets_lies
         .filter(

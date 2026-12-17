@@ -37,7 +37,7 @@ class TemplateDeleteTests(SimpleTestCase):
         response,template,locked,_=self.invoke(self.request())
         payload=json.loads(response.content)
         self.assertEqual([b['type'] for b in payload['balises']],['Connue formulaire','À renseigner'])
-        self.assertEqual(locked.return_value.filter.call_args.kwargs['source__in'],['FORMULAIRE','MANUELLE'])
+        self.assertEqual(locked.return_value.filter.call_args.kwargs['source__in'],['FORMULAIRE','MANUELLE','CALCULEE'])
         template.delete.assert_not_called()
 
     def test_confirmed_delete_preserves_global_definitions(self):

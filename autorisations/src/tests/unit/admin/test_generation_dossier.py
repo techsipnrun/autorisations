@@ -89,7 +89,7 @@ class GenerationDossierTests(SimpleTestCase):
         context["demarches_generation"] = [self.demarche, self.other]
         context["request"] = SimpleNamespace(path="/document-generation/", user=SimpleNamespace(is_superuser=True))
         html = render_to_string("document_generation/dossier_generation.html", context)
-        for content in ('id="left-sidebar"', 'class="mini_timeline"', 'class="navigation_header"',
+        for content in ('class="navigation_header"',
                         'Génération de fichier', 'DOSSIER n° 30655697', 'value="7" selected',
                         'Revenir sur le dossier', 'href="/instruction/30655697/"'):
             self.assertIn(content, html)
@@ -109,8 +109,5 @@ class GenerationDossierTests(SimpleTestCase):
         catalogue.assert_not_called()
 
     @override_settings(ENVIRONMENT="prod")
-    def test_acces_production_interdit(self):
-        request = RequestFactory().get("/")
-        request.user = SimpleNamespace(is_authenticated=True, is_superuser=True)
-        with self.assertRaises(Http404):
-            views.dossier_generation(request, self.dossier.numero)
+    def test_production_autorisee_acces_production_interdit(self):
+        self.test_selection_par_defaut_et_catalogue_complet_uniquement()

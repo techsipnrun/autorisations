@@ -17,12 +17,16 @@
 }
 
 /* Réserver la même place aux actions pour stabiliser la timeline entre les écrans. */
-.page_instruction_dossier > .refresh_et_timeline {
+:is(.page_instruction_dossier, .page_preinstruction_dossier) > .refresh_et_timeline {
     display:grid;
-    grid-template-columns:14rem minmax(0,1fr);
+    grid-template-columns:minmax(9rem,1fr) minmax(0,2fr) minmax(9rem,1fr);
 }
-.page_instruction_dossier > .refresh_et_timeline .mini_timeline {
+:is(.page_instruction_dossier, .page_preinstruction_dossier) > .refresh_et_timeline .mini_timeline {
     grid-column:2;
+    min-width:0;
+    max-width:100%;
+    width:100%;
+    justify-self:center;
 }
 .generer-fichier img { display:block; width:40px; height:40px; }
 
@@ -415,6 +419,16 @@ h2 {
     min-width: 0;
     max-width: 100%;
     overflow: visible;
+}
+
+.champs .pj_champ > p > strong {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+    .champs .pj_champ > p { flex-wrap: wrap; }
+    .champs .pj_champ > p > strong { flex-shrink: 1; white-space: normal; }
 }
 
 .champs .pj_champ .document-avec-apercu > a:first-child {
@@ -1629,10 +1643,8 @@ h2 {
 
 
 
-.form_msg_box:hover {
-    transform: scale(1.05);
-    transition: transform 0.2s ease;
-    transform-origin: center;
+.form_msg_box:not(.active):hover {
+    background-color: #d7e8dc;
 }
 
 /* Ajustement typographique pour les écrans affichés à 100 % de zoom. */
@@ -2876,3 +2888,7 @@ textarea[name="note"] {
     transform: translateY(0);
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
 }
+
+.form_messagerie > a:focus-visible {outline:2px solid #006131;outline-offset:3px;border-radius:6px;}
+.form_messagerie .form_msg_box {transition:background-color 150ms ease;}
+@media(prefers-reduced-motion:reduce) {.form_messagerie .form_msg_box {transition:none;}}

@@ -13,8 +13,8 @@ ENVIRONMENT = os.getenv("DJANGO_ENV", "dev")  # dev par défaut, DJANGO_ENV=prod
 dotenv_path = BASE_DIR / f".env.{ENVIRONMENT}"
 load_dotenv(dotenv_path)
 
-# Activation explicite après migrations et essai ciblé ; strictement DEV pour cette phase.
-FICHE_SUIVI_ENABLED = ENVIRONMENT == 'dev' and os.getenv('FICHE_SUIVI_ENABLED', 'false').lower() == 'true'
+# Activation explicite après migrations et essai ciblé.
+FICHE_SUIVI_ENABLED = os.getenv('FICHE_SUIVI_ENABLED', 'false').lower() == 'true'
 
 
 # SECRET_KEY = 'django-insecure-2#ru%4)n-z4&+jv-6m!6+6j1&s6#ro6+t*l_ldg-5pjif*97is'

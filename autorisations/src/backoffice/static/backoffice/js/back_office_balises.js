@@ -6,21 +6,62 @@ document.addEventListener('DOMContentLoaded',()=>{
     const sources=panel.querySelector('[data-balise-sources]');
     const saveButton=form.querySelector('button[type="submit"]');
     const propertyDescription=panel.querySelector('[data-balise-property-description]');
+    function comparisonFamily(type='') {
+        const key=type.toLowerCase().replace(/[^a-z]/g,'').replace(/champ$/,'');
+        if(['date','datetime','datetimefield','datetimepicker','dateheure'].includes(key))return 'date';
+        if(['integernumber','integer','entier','number','nombre','decimalnumber','decimal'].includes(key))return 'number';
+        if(['text','texte','textarea','dropdown','dropdownlist','select','email','phone','telephone','siret'].includes(key))return 'text';
+        return '';
+    }
     function updateValidity() {
+        if(form.elements.source.value==='FORMULAIRE' && [...sources.children].some(row=>row.querySelector('[data-source-treatment]')?.value!=='direct'))form.elements.type.value='BOOLEAN';
         for(const row of sources.children) {
             const field=row.querySelector('[data-source-champ]');
             const conversion=row.querySelector('[data-boolean-conversion]'),condition=row.querySelector('[data-boolean-condition]'),text=row.querySelector('[data-boolean-text]');
-            const boolean=form.elements.source.value==='FORMULAIRE' && form.elements.type.value==='BOOLEAN';
+            const treatment=row.querySelector('[data-source-treatment]');
+            treatment.closest('label').hidden=form.elements.source.value!=='FORMULAIRE';
+            const calculated=treatment.value==='compare' && form.elements.source.value==='FORMULAIRE';
+            row.querySelector('[data-second-field]').closest('label').hidden=!calculated;
+            row.querySelector('[data-second-field]').disabled=!calculated;
+            row.querySelector('[data-second-field]').required=calculated;
+            const boolean=form.elements.source.value==='FORMULAIRE' && form.elements.type.value==='BOOLEAN' && treatment.value==='convert';
+            const first=field.sourceFields?.find(item=>String(item.id)===field.value),second=row.querySelector('[data-second-field]');
+            const kind=comparisonFamily(first?.type);
+            const operation=row.querySelector('[data-comparison-operation]'),precision=row.querySelector('[data-comparison-precision]');
+            operation.closest('label').hidden=!calculated;operation.disabled=!calculated;
+            precision.closest('label').hidden=true;precision.disabled=true;
+            const labels=kind==='date' ? {eq:'correspond au même jour que',ne:'correspond à un autre jour que',lt:'est avant',le:'est avant ou égal à',gt:'est après',ge:'est après ou égal à'} : {eq:'est égal à',ne:'est différent de',lt:'est inférieur à',le:'est inférieur ou égal à',gt:'est supérieur à',ge:'est supérieur ou égal à'};
+            labels.eq_instant='est à la même date et heure que';labels.ne_instant='est à une date ou heure différente de';
+            labels.eq=kind==='date'?'correspond au même jour que':labels.eq;
+            labels.ne=kind==='date'?'correspond à un autre jour que':labels.ne;
+            for(const option of operation.options) {
+                option.textContent=labels[option.value];
+                option.hidden=option.value.endsWith('_instant') && kind!=='date' || kind==='text' && !['eq','ne'].includes(option.value);
+                option.disabled=option.hidden || kind==='text' && !['eq','ne'].includes(option.value);
+            }
+            if(operation.selectedOptions[0]?.disabled)operation.value='eq';
+            precision.value=operation.value.endsWith('_instant')?'instant':'day';
+            if(second.value && (second.value===field.value || comparisonFamily(field.sourceFields?.find(item=>String(item.id)===second.value)?.type)!==kind))second.value='';
+            for(const option of second.options) {
+                const unavailable=Boolean(option.value && (option.value===field.value || comparisonFamily(field.sourceFields?.find(item=>String(item.id)===option.value)?.type)!==kind));
+                if(option.disabled!==unavailable)option.disabled=unavailable;
+                option.hidden=unavailable;
+            }
+            second.setCustomValidity(calculated && second.value && (!kind || kind!==comparisonFamily(field.sourceFields?.find(item=>String(item.id)===second.value)?.type)) ? 'Choisissez deux champs de types compatibles.' : '');
+            const summary=row.querySelector('[data-comparison-summary]');summary.hidden=!calculated || !second.value;
+            summary.textContent=calculated ? `Oui si « ${first?.nom || 'Premier champ'} » ${operation.selectedOptions[0]?.textContent || ''} « ${field.sourceFields?.find(item=>String(item.id)===second.value)?.nom || 'Second champ'} », sinon Non. Une réponse absente laisse le résultat vide.` : '';
             conversion.hidden=!boolean || !field.value;
             condition.disabled=!boolean;
+            condition.required=boolean;
             text.disabled=!boolean || !condition.value || condition.value==='nonempty';
             text.parentElement.hidden=text.disabled;
             text.required=!text.disabled;
             text.setCustomValidity(!text.disabled && !text.value.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').match(/[\p{L}\p{N}]/u) ? 'Précisez le texte recherché.' : '');
-            const error=boolean && condition.value ? '' : field.sourceFields?.find(item=>String(item.id)===field.value)?.erreurs_types?.[form.elements.type.value] || '';
-            field.setCustomValidity(form.elements.source.value==='FORMULAIRE' ? error : '');
+            const error=calculated || boolean && condition.value ? '' : field.sourceFields?.find(item=>String(item.id)===field.value)?.erreurs_types?.[form.elements.type.value] || '';
+            field.setCustomValidity(['FORMULAIRE','CALCULEE'].includes(form.elements.source.value) ? error : '');
             const feedback=row.querySelector('[data-source-feedback]');
-            feedback.textContent=error;feedback.hidden=!error;
+            feedback.querySelector('[role="tooltip"]').textContent=error;feedback.hidden=!error;
+            field.closest('label').classList.toggle('has-source-error',Boolean(error));
         }
         propertyDescription.textContent=data?.proprietes.find(item=>item.code===form.elements.source_propriete.value)?.description || '';
         propertyDescription.hidden=!propertyDescription.textContent || form.elements.source.value!=='AGIDA';
@@ -32,7 +73,10 @@ document.addEventListener('DOMContentLoaded',()=>{
             field.setAttribute('aria-invalid',String(invalid));
             if(invalid) valid=false;
         }
-        const mappingMissing=form.elements.source.value==='FORMULAIRE' && (!sources.children.length || [...sources.children].some(row=>
+        for(const row of sources.children) {
+            row.classList.toggle('is-source-incomplete', [...row.querySelectorAll('input,select,textarea')].some(field=>!field.disabled && (!field.checkValidity() || field.required && !field.value)) || row.querySelector('[data-source-champ]').disabled);
+        }
+        const mappingMissing=['FORMULAIRE','CALCULEE'].includes(form.elements.source.value) && (!sources.children.length || [...sources.children].some(row=>
             !row.querySelector('[data-source-demarche]').value || !row.querySelector('[data-source-champ]').value || row.querySelector('[data-source-champ]').disabled));
         panel.querySelector('[data-balise-mappings]').classList.toggle('is-incomplete',mappingMissing);
         saveButton.disabled=!valid || mappingMissing || form.dataset.saving==='true';
@@ -84,7 +128,7 @@ document.addEventListener('DOMContentLoaded',()=>{
             const button=node('button');button.type='button';button.className='bo-documents-card';
             button.classList.toggle('is-unconfigured',item.actif && item.erreurs.length>0);
             const identity=node('div');identity.append(node('strong',item.libelle),node('small',item.code),node('small',item.id_template ? `Template : ${item.template_nom || item.id_template}` : item.source==='AGIDA' ? 'AGIDA · Globale' : 'Sans template · À rattacher'));
-            const state=node('span',!item.actif ? 'Inactive' : item.erreurs.length ? 'À configurer' : item.mode==='CONNUE' ? (item.source==='FORMULAIRE' ? 'Formulaire' : 'AGIDA') : 'À renseigner');
+            const state=node('span',!item.actif ? 'Inactive' : item.erreurs.length ? 'À configurer' : item.mode==='CONNUE' ? (item.source==='CALCULEE' ? 'Valeur calculée' : item.source==='FORMULAIRE' ? 'Formulaire' : 'AGIDA') : 'À renseigner');
             state.className='bo-documents-badge '+(!item.actif || item.erreurs.length ? 'is-warning' : 'is-success');
             button.append(identity,state);button.addEventListener('click',()=>{location.hash=`documents/balises/${item.id}`;});list.append(button);
         }
@@ -92,6 +136,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     }
     function sourceVisibility() {
         const global=form.elements.source.value==='AGIDA';
+        for(const option of form.elements.type.options)option.disabled=false;
         const multiple=form.elements.type.value==='MULTISELECT';
         panel.querySelector('[data-balise-choices]').hidden=!multiple;form.elements.choix.required=multiple;
         for(const option of form.elements.type.options) if(option.value==='MULTISELECT') option.disabled=form.elements.source.value!=='MANUELLE';
@@ -99,7 +144,7 @@ document.addEventListener('DOMContentLoaded',()=>{
         form.elements.id_template.disabled=global;form.elements.id_template.required=!global;
         panel.querySelector('[data-balise-property]').hidden=form.elements.source.value!=='AGIDA';
         form.elements.source_propriete.required=form.elements.source.value==='AGIDA';
-        panel.querySelector('[data-balise-mappings]').hidden=form.elements.source.value!=='FORMULAIRE';
+        panel.querySelector('[data-balise-mappings]').hidden=!['FORMULAIRE','CALCULEE'].includes(form.elements.source.value);
         panel.querySelector('[data-balise-item-label]').hidden=form.elements.type.value!=='LIST';
         form.elements.libelle_element.required=form.elements.type.value==='LIST';
         for(const option of form.elements.source_propriete.options) {
@@ -152,7 +197,7 @@ document.addEventListener('DOMContentLoaded',()=>{
             trigger.setAttribute('aria-label',`Champ du formulaire : ${trigger.textContent}`);
             results.replaceChildren();
             for(const option of select.options) {
-                if(!option.value) continue;
+                if(!option.value || option.hidden) continue;
                 const item=node('button',option.textContent);item.type='button';item.setAttribute('role','option');
                 item.setAttribute('aria-selected',String(option.selected));item.disabled=option.disabled;
                 item.addEventListener('click',()=>{select.value=option.value;select.dispatchEvent(new Event('change',{bubbles:true}));close();trigger.focus();});
@@ -183,14 +228,35 @@ document.addEventListener('DOMContentLoaded',()=>{
     async function addSource(value={}) {
         const row=node('div');row.className='bo-balise-source-row';
         const demarcheLabel=node('label','Démarche'),fieldLabel=node('label','Champ du formulaire');
-        const demarche=node('select'),field=node('select'),remove=node('button','Retirer');remove.type='button';
+        const demarche=node('select'),field=node('select'),remove=node('button','×');remove.type='button';remove.title='Supprimer le champ';remove.setAttribute('aria-label','Supprimer le champ');
         remove.dataset.sourceRemove='';
         demarche.dataset.sourceDemarche='';field.dataset.sourceChamp='';
         options(demarche,availableDemarches(),'Choisir une démarche');options(field,[],'Choisir une démarche d’abord');
         demarche.disabled=availableDemarches().length===1;
         remove.hidden=demarche.disabled;
-        const feedback=node('small');feedback.dataset.sourceFeedback='';feedback.className='is-error';feedback.setAttribute('role','status');feedback.hidden=true;
-        demarcheLabel.append(demarche);fieldLabel.append(fieldPicker(field));row.append(demarcheLabel,fieldLabel,remove,feedback);sources.append(row);
+        const feedback=node('span');feedback.dataset.sourceFeedback='';feedback.className='back-office-acte-help bo-source-warning';feedback.tabIndex=0;feedback.setAttribute('aria-label','Champ incompatible');feedback.hidden=true;
+        const warning=node('span','⚠');warning.setAttribute('aria-hidden','true');
+        const errorBubble=node('span');errorBubble.className='back-office-acte-help-bubble';errorBubble.setAttribute('role','tooltip');errorBubble.id=`source-warning-${crypto.randomUUID()}`;feedback.setAttribute('aria-describedby',errorBubble.id);feedback.append(warning,errorBubble);
+        const fieldHeading=node('span','Champ du formulaire ');fieldHeading.append(feedback);
+        demarcheLabel.replaceChildren(node('span','Démarche'),demarche);fieldLabel.replaceChildren(fieldHeading,fieldPicker(field));row.append(demarcheLabel,fieldLabel,remove);sources.append(row);
+        const secondLabel=node('label','Second champ date/heure'),second=node('select');second.dataset.secondField='';
+        secondLabel.textContent='Second champ';
+        const treatmentLabel=node('label','Traitement de la valeur'),treatment=node('select');treatment.dataset.sourceTreatment='';
+        for(const [key,label] of [['direct','Utiliser la réponse'],['convert','Convertir en Oui/Non'],['compare','Comparer deux champs']])treatment.add(new Option(label,key));
+        treatment.value=value.conversion_booleenne?.condition==='compare' ? 'compare' : value.conversion_booleenne?.condition ? 'convert' : 'direct';
+        treatmentLabel.append(treatment);row.append(treatmentLabel);
+        treatmentLabel.className='bo-source-treatment';
+        const operationLabel=node('label','Condition'),operation=node('select');operation.dataset.comparisonOperation='';
+        for(const [key,label] of [['eq','est égal à'],['ne','est différent de'],['lt','est avant / inférieur à'],['le','est avant / inférieur ou égal à'],['gt','est après / supérieur à'],['ge','est après / supérieur ou égal à']])operation.add(new Option(label,key));
+        operation.value=value.conversion_booleenne?.operateur || 'eq';operationLabel.append(operation);row.append(operationLabel);
+        operation.add(new Option('est à la même date et heure que','eq_instant'));operation.add(new Option('est à une date ou heure différente de','ne_instant'));
+        if(value.conversion_booleenne?.precision==='instant' && ['eq','ne'].includes(operation.value))operation.value+='_instant';
+        const precisionLabel=node('label','Comparer'),precision=node('select');precision.dataset.comparisonPrecision='';
+        precision.add(new Option('Le jour uniquement','day'));precision.add(new Option('La date et l’heure','instant'));precision.value=value.conversion_booleenne?.precision || 'day';precisionLabel.append(precision);row.append(precisionLabel);
+        const summary=node('small');summary.dataset.comparisonSummary='';row.append(summary);
+        treatment.addEventListener('change',()=>{if(treatment.value!=='direct')form.elements.type.value='BOOLEAN';updateValidity();});
+        operation.addEventListener('change',updateValidity);precision.addEventListener('change',updateValidity);
+        secondLabel.append(fieldPicker(second));row.append(secondLabel);secondLabel.hidden=true;
         const conversion=node('div');conversion.dataset.booleanConversion='';conversion.className='bo-boolean-conversion';conversion.hidden=true;
         const conditionLabel=node('label','Conversion en Oui/Non'),condition=node('select');condition.dataset.booleanCondition='';
         for(const [key,label] of [['','Sans conversion'],['contains','Contient'],['equals','Est égal à'],['nonempty','Est non vide']])condition.add(new Option(label,key));
@@ -218,6 +284,8 @@ document.addEventListener('DOMContentLoaded',()=>{
                 const result=await api(`/back-office/documents/balises/champs/${id}/`);
                 if(demarche.value!==id || !row.isConnected) return;
                 field.sourceFields=result.champs;
+                options(second,result.champs.filter(c=>comparisonFamily(c.type)).map(c=>({id:c.id,nom:`${c.nom} · ${c.type}`})),'Choisir le second champ');
+                second.value=value.id_champ_secondaire || '';
                 options(field,result.champs.map(c=>({id:c.id,nom:`${c.nom} · ${c.type} (#${c.id})`})),'Choisir un champ');
                 field.value=selected;field.disabled=false;
             } catch(error) {message(saveStatus,error.message,true);options(field,[],'Chargement impossible');}
@@ -236,6 +304,7 @@ document.addEventListener('DOMContentLoaded',()=>{
         const add=panel.querySelector('[data-balise-add-source]');
         add.hidden=allowed.length<=1;
         add.disabled=allowed.length<=1 || sources.children.length>=allowed.length;
+        add.title=add.disabled ? 'Toutes les démarches disponibles ont déjà une configuration.' : '';
         for(const row of [...sources.children]) {
             const select=row.querySelector('[data-source-demarche]'),previous=select.value;
             options(select,allowed,'Choisir une démarche');
@@ -244,7 +313,7 @@ document.addEventListener('DOMContentLoaded',()=>{
             row.querySelector('[data-source-remove]').hidden=allowed.length===1;
             if(select.value!==previous) select.dispatchEvent(new Event('change'));
         }
-        if(form.elements.source.value==='FORMULAIRE' && allowed.length===1 && !sources.children.length) {
+        if(['FORMULAIRE','CALCULEE'].includes(form.elements.source.value) && allowed.length===1 && !sources.children.length) {
             await addSource({id_demarche:allowed[0].id});
             if(sources.firstElementChild) {
                 sources.firstElementChild.querySelector('[data-source-demarche]').disabled=true;
@@ -335,11 +404,13 @@ document.addEventListener('DOMContentLoaded',()=>{
         event.preventDefault();if(form.dataset.saving==='true') return;
         updateValidity();if(saveButton.disabled) return;
         const payload=new FormData(form);payload.set('code',form.elements.code.value);
-        const mappings=form.elements.source.value==='FORMULAIRE' ? [...sources.children].map(row=>({
+        const mappings=['FORMULAIRE','CALCULEE'].includes(form.elements.source.value) ? [...sources.children].map(row=>({
             id_demarche:row.querySelector('[data-source-demarche]').value,id_champ:row.querySelector('[data-source-champ]').value,
-            conversion_booleenne:form.elements.type.value==='BOOLEAN' && row.querySelector('[data-boolean-condition]').value ? {
+            id_champ_secondaire:row.querySelector('[data-source-treatment]').value==='compare' ? row.querySelector('[data-second-field]').value : null,
+            conversion_booleenne:row.querySelector('[data-source-treatment]').value==='compare' ? {
+                condition:'compare',operateur:row.querySelector('[data-comparison-operation]').value.replace('_instant',''),precision:row.querySelector('[data-comparison-precision]').value} : form.elements.source.value==='FORMULAIRE' && row.querySelector('[data-source-treatment]').value==='convert' && form.elements.type.value==='BOOLEAN' && row.querySelector('[data-boolean-condition]').value ? {
                 condition:row.querySelector('[data-boolean-condition]').value,texte:row.querySelector('[data-boolean-text]').value} : {}})) : [];
-        if(form.elements.source.value==='FORMULAIRE' && (!mappings.length || mappings.some(row=>!row.id_demarche || !row.id_champ))) {message(saveStatus,'Choisissez au moins une démarche et son champ de formulaire.',true);return;}
+        if(['FORMULAIRE','CALCULEE'].includes(form.elements.source.value) && (!mappings.length || mappings.some(row=>!row.id_demarche || !row.id_champ))) {message(saveStatus,'Choisissez au moins une démarche et son champ de formulaire.',true);return;}
         payload.set('sources',JSON.stringify(mappings));
         const buttons=[...form.querySelectorAll('button')];buttons.forEach(button=>{button.disabled=true;});form.dataset.saving='true';message(saveStatus,'Enregistrement et réanalyse des templates…');
         try {

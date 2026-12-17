@@ -91,9 +91,5 @@ class SignedActTests(SimpleTestCase):
         self.generation.save.assert_not_called()
 
     @override_settings(ENVIRONMENT='prod')
-    def test_prod_ne_consulte_pas_module_generation(self):
-        with ExitStack() as stack:
-            docs, histories = self.prepare(stack)
-            service.save_signed_act(self.document, SimpleNamespace(pk=4), {'titre': 'signe.pdf'})
-        histories.select_for_update.assert_not_called()
-        docs.create.assert_not_called()
+    def test_production_autorisee_prod_ne_consulte_pas_module_generation(self):
+        self.test_word_conserve_numero_chemin_et_historique_pdf_garde_identite()

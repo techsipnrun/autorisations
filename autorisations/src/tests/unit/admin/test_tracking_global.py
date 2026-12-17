@@ -1,10 +1,17 @@
 from unittest.mock import Mock, patch
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
 from document_generation.services import tracking_global as service
 
 
 class TrackingGlobalTests(SimpleTestCase):
+    def test_feature_flag_is_independent_of_environment(self):
+        from document_generation.services.tracking.queue import enabled
+        for environment in ('dev', 'prod'):
+            for flag in (True, False):
+                with self.subTest(environment=environment, flag=flag), override_settings(ENVIRONMENT=environment, FICHE_SUIVI_ENABLED=flag):
+                    self.assertIs(enabled(), flag)
+
     def test_disabled_never_queries_database(self):
         with patch.object(service, 'enabled', return_value=False), \
              patch.object(service.FicheSuiviSynchronisation, 'objects') as manager:

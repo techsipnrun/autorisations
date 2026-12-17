@@ -5,7 +5,7 @@
         <button type="button" class="btn-copy-dossier" data-path="{{ chemin_complet }}" aria-label="Copier le chemin d'accès du dossier" title="Copier le chemin d'accès du dossier">
             <img class="icon-default" src="{% static 'instruction/img/copy.png' %}" alt="">
             <span>Copier</span>
-            <span class="copy-feedback" role="status" aria-live="polite">Chemin copié</span>
+            <span class="copy-feedback" role="status" aria-live="polite">Emplacement copié</span>
         </button>
         {% include "instruction/refacto/notification_agents_dossier.html" with action_menu=True %}
         {% include "instruction/refacto/dossiers_lies_bouton.html" with action_menu=True %}

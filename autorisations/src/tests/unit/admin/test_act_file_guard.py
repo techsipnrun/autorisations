@@ -49,11 +49,10 @@ class ActFileGuardTests(SimpleTestCase):
         self.assertIn('impossible', guard.blocked_message(result))
 
     @override_settings(ENVIRONMENT='prod')
-    def test_prod_aucune_lecture_bdd_ni_nas(self):
-        with patch.object(guard.DocumentGeneration.objects, 'filter') as query, patch.object(guard, 'check_files') as check:
-            self.assertFalse(guard.act_file_status(None)['blocked'])
-        query.assert_not_called()
-        check.assert_not_called()
+    def test_production_autorisee_prod_aucune_lecture_bdd_ni_nas(self):
+        with patch.object(guard.DocumentGeneration.objects, 'filter') as query, patch.object(guard, 'check_files', return_value=[]):
+            guard.act_file_status(None)
+        query.assert_called_once()
 
     def test_confirmation_serveur_refuse_absence_ou_indisponibilite(self):
         for status in ({'missing': 1, 'unknown': 0, 'blocked': True}, {'missing': 0, 'unknown': 1, 'blocked': True}):

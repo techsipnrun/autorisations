@@ -12,7 +12,7 @@ from autorisations.models.models_generation import DocumentGeneration, DocumentN
 
 
 def find_generated_act(dossier, filename, nature_id):
-    if settings.ENVIRONMENT != 'dev' or not filename or not nature_id:
+    if not filename or not nature_id:
         return None
     work = ntpath.normpath(ntpath.join(dossier.emplacement, 'Work')).casefold()
     candidates = DocumentGeneration.objects.filter(

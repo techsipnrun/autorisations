@@ -24,10 +24,10 @@
     <script src="https://unpkg.com/leaflet.browser.print/dist/leaflet.browser.print.min.js"></script>
 
     <!-- CSS -->
-    <link rel="stylesheet" href="{% static 'instruction/css/dossier.css' %}?v=34">
+    <link rel="stylesheet" href="{% static 'instruction/css/dossier.css' %}?v=38">
     <link rel="stylesheet" href="{% static 'instruction/css/dossier_manif_sportive_sans_ds.css' %}?v=12">
     <link rel="stylesheet" href="{% static 'instruction/css/dossier_manif_sportive.css' %}?v=3">
-    <link rel="stylesheet" href="{% static 'instruction/css/dossier_actions_menu.css' %}?v=8">
+    <link rel="stylesheet" href="{% static 'instruction/css/dossier_actions_menu.css' %}?v=9">
     <link rel="stylesheet" href="{% static 'instruction/css/pois.css' %}">
     <link rel="stylesheet" href="{% static 'instruction/carto/picto-vtm-img.css' %}">
 
@@ -47,7 +47,7 @@
 
 <link rel="stylesheet" href="{% static 'instruction/css/tracking_signing.css' %}?v=1">
     <script src="{% static 'instruction/js/tracking_signing.js' %}?v=5" defer></script>
-    <script src="{% static 'instruction/js/tracking_pdf_export.js' %}?v=6" defer></script>
+    <script src="{% static 'instruction/js/tracking_pdf_export.js' %}?v=7" defer></script>
 </head>
 <body>
     {% include 'navbar.html' %}
@@ -61,7 +61,7 @@
             <button type="button" class="btn-copy-dossier" data-path="{{ chemin_complet }}" aria-label="Copier le chemin d'accès du dossier" title="Copier le chemin d'accès du dossier">
                 <img class="icon-default" src="{% static 'instruction/img/copy.png' %}" alt="">
                 <span>Copier</span>
-                <span class="copy-feedback" role="status" aria-live="polite">Chemin copié</span>
+                <span class="copy-feedback" role="status" aria-live="polite">Emplacement copié</span>
             </button>
             {% include 'instruction/refacto/notification_agents_dossier.html' with dossier=doss_manif_sportive action_menu=True notification_dm=True notification_numero=doss_manif_sportive.numero_dossier_declaration_manifestations notification_type='Déclaration Manifestations' %}
             </nav>

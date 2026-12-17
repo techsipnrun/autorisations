@@ -235,8 +235,40 @@
     toolbar.querySelector('[data-docx-rotate]').onclick = rotateLeft;
     toolbar.querySelector('[data-docx-print]').onclick = printDocument;
     new ResizeObserver(() => { if (viewer?.fit === 'width') fitWidth(); else if (viewer?.fit === 'page') fitPage(); }).observe(panel);
+    function paginateOverflow(frame) {
+        const doc=frame.contentDocument;
+        // Les sections du moteur conservent les sauts explicites. À l'intérieur,
+        // découper selon la place réellement occupée, pas la pagination du modèle.
+        for(const original of [...doc.querySelectorAll('.docx-wrapper > section.docx')]) {
+            let page=original;
+            let article=page.querySelector('article');
+            if(!article)continue;
+            const style=frame.contentWindow.getComputedStyle(page);
+            const height=parseFloat(style.minHeight) || page.offsetHeight;
+            const capacity=height-parseFloat(style.paddingTop || 0)-parseFloat(style.paddingBottom || 0);
+            if(capacity<=0)continue;
+            const blocks=[...article.children];
+            article.replaceChildren();
+            for(const block of blocks) {
+                article.append(block);
+                const used=block.getBoundingClientRect().bottom-article.getBoundingClientRect().top;
+                if(used<=capacity+1 || article.children.length===1)continue;
+                block.remove();
+                const next=page.cloneNode(true);
+                const nextArticle=next.querySelector('article');nextArticle.replaceChildren();
+                page.after(next);page=next;article=nextArticle;
+                article.append(block);
+            }
+        }
+    }
     function attachViewer(frame) {
         const pages = [...frame.contentDocument.querySelectorAll('.docx-wrapper > section.docx')];
+        pages.forEach((page,index)=>{
+            const walker=frame.contentDocument.createTreeWalker(page,4);
+            while(walker.nextNode()) {
+                walker.currentNode.textContent=walker.currentNode.textContent.replaceAll('AGIDAPAGENUMBER',String(index+1)).replaceAll('AGIDAPAGECOUNT',String(pages.length));
+            }
+        });
         if (!pages.length) throw new Error('Aucune page détectée dans cet aperçu Word.');
         viewer?.frame.contentWindow.removeEventListener('scroll', updatePage);
         const sizes = pages.map(page => ({width: page.offsetWidth, height: page.offsetHeight}));
@@ -349,6 +381,40 @@
                 const ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
                 const xml=new DOMParser().parseFromString(await documentFile.async('string'),'application/xml');
                 const child=(node,name)=>[...node.children].find(item=>item.namespaceURI===ns && item.localName===name);
+                // Word réunit les paragraphes adjacents encadrés par les mêmes
+                // bordures latérales. Le lecteur les dessine séparément.
+                const paragraphBorders=p=>child(p,'pPr') && child(child(p,'pPr'),'pBdr');
+                const borderSignature=node=>node ? [...node.attributes].map(a=>`${a.localName}:${a.value}`).sort().join('|') : '';
+                const groupKey=p=>{
+                    const borders=paragraphBorders(p);if(!borders)return null;
+                    const left=child(borders,'left') || child(borders,'start'),right=child(borders,'right') || child(borders,'end');
+                    if(!left || !right)return null;
+                    if(child(child(p,'pPr'),'bdr'))return null;
+                    return [borderSignature(left),borderSignature(right),borderSignature(child(child(p,'pPr'),'ind'))].join(';');
+                };
+                for(const parent of new Set([...xml.getElementsByTagNameNS(ns,'p')].map(p=>p.parentElement))) {
+                    let group=[],key=null;
+                    const flush=()=>{
+                        if(group.length>1)group.forEach((p,index)=>{
+                            const borders=paragraphBorders(p),between=child(borders,'between');
+                            for(const edge of ['top','bottom']) {
+                                if((edge==='top' && index===0) || (edge==='bottom' && index===group.length-1))continue;
+                                child(borders,edge)?.remove();
+                                const border=xml.createElementNS(ns,`w:${edge}`);
+                                if(between)for(const attr of between.attributes)border.setAttributeNS(attr.namespaceURI,attr.name,attr.value);
+                                else border.setAttributeNS(ns,'w:val','nil');
+                                borders.append(border);
+                            }
+                        });
+                        group=[];key=null;
+                    };
+                    for(const element of parent.children) {
+                        const nextKey=element.localName==='p' ? groupKey(element) : null;
+                        if(nextKey===null || nextKey!==key)flush();
+                        if(nextKey!==null){group.push(element);key=nextKey;}
+                    }
+                    flush();
+                }
                 for(const table of xml.getElementsByTagNameNS(ns,'tbl')) {
                     const borders=child(table,'tblPr') && child(child(table,'tblPr'),'tblBorders');
                     if(!borders || table.getElementsByTagNameNS(ns,'vMerge').length)continue;
@@ -403,6 +469,34 @@
                 }
                 zip.file('word/styles.xml',new XMLSerializer().serializeToString(xml));
             }
+            // Remplacer les résultats mémorisés des champs PAGE avant le rendu.
+            // Chaque copie d'en-tête recevra ensuite son numéro réel d'aperçu.
+            for(const name of Object.keys(zip.files).filter(name=>/^word\/(header|footer)\d+\.xml$/.test(name))) {
+                const ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+                const xml=new DOMParser().parseFromString(await zip.file(name).async('string'),'application/xml');
+                const token=instruction=>/^\s*NUMPAGES\b/i.test(instruction)?'AGIDAPAGECOUNT':/^\s*PAGE\b/i.test(instruction)?'AGIDAPAGENUMBER':null;
+                for(const field of xml.getElementsByTagNameNS(ns,'fldSimple')) {
+                    const value=token(field.getAttributeNS(ns,'instr') || '');
+                    if(value)[...field.getElementsByTagNameNS(ns,'t')].forEach((text,i)=>text.textContent=i?'':value);
+                }
+                const stack=[];
+                for(const element of xml.getElementsByTagName('*')) {
+                    if(element.namespaceURI!==ns)continue;
+                    if(element.localName==='fldChar') {
+                        const type=element.getAttributeNS(ns,'fldCharType');
+                        if(type==='begin')stack.push({instruction:'',result:false,written:false});
+                        else if(type==='separate' && stack.length)stack[stack.length-1].result=true;
+                        else if(type==='end')stack.pop();
+                    } else if(stack.length) {
+                        const field=stack[stack.length-1];
+                        if(element.localName==='instrText')field.instruction+=element.textContent;
+                        if(element.localName==='t' && field.result && token(field.instruction)) {
+                            element.textContent=field.written?'':token(field.instruction);field.written=true;
+                        }
+                    }
+                }
+                zip.file(name,new XMLSerializer().serializeToString(xml));
+            }
             blob=await zip.generateAsync({type:'blob',mimeType:blob.type});
             const missingBox = panel.querySelector('[data-docx-preview-missing]');
             const list = missingBox.querySelector('ul');
@@ -428,9 +522,29 @@
             content.append(frame);
             await ready;
             await window.docx.renderAsync(blob, frame.contentDocument.body, null, {
-                useBase64URL: true, renderAltChunks: false, ignoreLastRenderedPageBreak: false,
+                // Les repères de la dernière pagination Word deviennent obsolètes
+                // après le rendu des conditions et des valeurs du modèle.
+                useBase64URL: true, renderAltChunks: false, ignoreLastRenderedPageBreak: true,
             });
+            // Confort de lecture des paragraphes encadrés, sans toucher au DOCX.
+            const emptyListStyle=frame.contentDocument.createElement('style');
+            emptyListStyle.textContent='.docx-preview-empty-list{list-style-type:none!important;counter-increment:none!important}.docx-preview-empty-list::before,.docx-preview-empty-list::marker{content:none!important;counter-increment:none!important}';
+            frame.contentDocument.head.append(emptyListStyle);
+            for(const paragraph of frame.contentDocument.querySelectorAll('p')) {
+                // Un saut de page peut laisser un fragment numéroté sans texte.
+                // Garder son espace et ses sauts, mais ne pas dessiner de puce.
+                if(!paragraph.textContent.replace(/[\s\u200b\u200c\u200d\ufeff]/g,'') && !paragraph.querySelector('img,svg,canvas,math,video,object')) {
+                    paragraph.classList.add('docx-preview-empty-list');
+                }
+                const style=frame.contentWindow.getComputedStyle(paragraph);
+                for(const side of ['Top','Right','Bottom','Left']) {
+                    if(!['none','hidden'].includes(style[`border${side}Style`]) && parseFloat(style[`border${side}Width`])>0) {
+                        paragraph.style[`padding${side}`]=`${Math.max(2,parseFloat(style[`padding${side}`]) || 0)}px`;
+                    }
+                }
+            }
             await frame.contentDocument.fonts.ready;
+            paginateOverflow(frame);
             if (currentVersion !== version) { frame.remove(); return; }
             attachViewer(frame);
             // Déplacer/réinsérer une iframe réinitialise son document.

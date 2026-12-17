@@ -25,8 +25,6 @@ from autorisations.models.models_instruction import Demarche
 def verifier_acces(request):
     if not request.user.is_superuser:
         raise PermissionDenied("Cette fonctionnalité est réservée aux administrateurs.")
-    if settings.ENVIRONMENT != "dev":
-        raise Http404
 
 
 def serialiser(template):
@@ -66,7 +64,7 @@ def supprimer(request, template_id):
         with transaction.atomic():
             template = get_object_or_404(DocumentTemplate.objects.select_for_update(), pk=template_id)
             local = list(Balise.objects.select_for_update().filter(
-                id_template=template, source__in=[Balise.Source.FORMULAIRE, Balise.Source.MANUELLE]).order_by('code', 'pk'))
+                id_template=template, source__in=[Balise.Source.FORMULAIRE, Balise.Source.MANUELLE, Balise.Source.CALCULEE]).order_by('code', 'pk'))
             rows = [{'id': b.pk, 'code': b.code, 'libelle': b.libelle,
                      'type': 'Connue formulaire' if b.source == Balise.Source.FORMULAIRE else 'À renseigner'} for b in local]
             snapshot = {'template': template_id, 'nom': template.nom, 'balises': rows}

@@ -617,11 +617,8 @@ class GenerationPageTests(SimpleTestCase):
             self.call_view(superuser=False)
 
     @override_settings(ENVIRONMENT="prod")
-    def test_prod_refusee(self):
-        request = RequestFactory().get("/")
-        request.user = SimpleNamespace(is_authenticated=True)
-        with self.assertRaises(Http404):
-            views.generer_document(request, 1, 1)
+    def test_production_autorisee_prod_refusee(self):
+        self.test_get_affiche_seulement_champ_manquant()
 
     def test_url_et_template_html(self):
         self.assertEqual(reverse("document_generation:generer_document", args=[30769307, 1]),

@@ -1684,7 +1684,7 @@ def instruction_dossier(request, num_dossier):
         # Dossier
         "demarche": demarche,
         "dossier": dossier,
-        "generation_documents_dev": settings.ENVIRONMENT == "dev",
+        "generation_documents_dev": True,
         "etat_dossier": format_etat_dossier(dossier.id_etat_dossier.nom),
         "chemin_complet": chemin_complet,
         "champs": champs_prepares,

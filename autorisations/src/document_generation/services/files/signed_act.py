@@ -12,10 +12,8 @@ def save_signed_act(document, dossier, values, *, user=None):
     with transaction.atomic():
         # Pas de jointure ni de clause OF : tables qualifiées par schéma.
         current = Document.objects.select_for_update().get(pk=document.pk)
-        generation = None
-        if settings.ENVIRONMENT == 'dev':
-            generation = DocumentGeneration.objects.select_for_update().filter(
-                id_document=current).first()
+        generation = DocumentGeneration.objects.select_for_update().filter(
+            id_document=current).first()
         source = None
         if generation is not None:
             nature = DocumentNature.objects.get(nature='Fichier généré', actif=True, est_acte=False)

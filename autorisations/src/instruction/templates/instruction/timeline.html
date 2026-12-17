@@ -11,7 +11,7 @@
     <link rel="icon" type="image/x-icon" href="{% static 'instruction/img/favicon.ico' %}">
     
     <!-- CSS -->
-    <link rel="stylesheet" href="{% static 'instruction/css/timeline.css' %}?v=2">
+    <link rel="stylesheet" href="{% static 'instruction/css/timeline.css' %}?v=7">
 </head>
 
 <body>
@@ -41,7 +41,7 @@
                         <!-- Date -->
                         <div class="timeline-date">{{ action.date|date:"d/m/Y H:i" }}</div>
                         
-                        <div class="timeline-action">
+                        <div class="timeline-action{% if action.id_action.action|length > 32 %} timeline-action-very-long{% elif action.id_action.action|length > 22 %} timeline-action-long{% endif %}">
                             <!-- Action -->
                             {{ action.id_action.action }}
                             <br>
@@ -91,6 +91,7 @@
 
         sidebar.addEventListener("mouseenter", () => {
             sidebar.classList.add("expanded");
+            sidebar.querySelector('.sidebar-content').scrollTop = 0;
             if (pageInstruction) pageInstruction.classList.add("faded");
             if (pagePreinstruction) pagePreinstruction.classList.add("faded");
         });

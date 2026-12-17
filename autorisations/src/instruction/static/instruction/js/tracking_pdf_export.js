@@ -109,7 +109,7 @@
             const count=state.count || 0;
             closeHelp();
             const previous=count?count+' PDF déjà exporté'+(count>1?'s':'')+' pour cette fiche '+(count>1?'sont présents':'est présent')+' dans Work.\n':'';
-            if(!window.confirm('Exporter cette fiche de suivi en PDF ?\n\nLe PDF sera enregistré dans le dossier Work.\nLa conversion prend généralement un peu moins d’une minute.\n\n'+previous+'Un nouveau fichier sera créé sans écraser les précédents.'))return;
+            if(!window.confirm('Exporter cette fiche de suivi en PDF ?\n\nLe PDF sera enregistré dans le dossier Work.\nLa conversion peut prendre quelques secondes.\n\n'+previous+'Un nouveau fichier sera créé sans écraser les précédents.'))return;
             submitting=true;paint();
             try{
                 const response=await fetch(endpoint,{method:'POST',credentials:'same-origin',cache:'no-store',

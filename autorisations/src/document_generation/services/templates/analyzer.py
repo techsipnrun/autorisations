@@ -171,7 +171,7 @@ class TemplateAnalyzer:
         from document_generation.services.templates.conditions import collect_conditions
         report.analyse_complete = not errors
         if catalogue is None:
-            catalogue = Balise.objects.filter(Balise.perimetre(template), code__in=codes).prefetch_related("sources_champs__id_champ__id_champ_type")
+            catalogue = Balise.objects.filter(Balise.perimetre(template), code__in=codes).prefetch_related("sources_champs__id_champ__id_champ_type", "sources_champs__id_champ_secondaire__id_champ_type")
         by_code = {balise.code: balise for balise in catalogue}
         report.conditions, report.avertissements = collect_conditions(env.trees, codes, {code: balise.type for code, balise in by_code.items()})
         for code in sorted(codes):

@@ -2,6 +2,7 @@
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+from uuid import UUID
 
 from django.apps import apps
 from django.contrib.auth.models import AnonymousUser
@@ -15,8 +16,14 @@ from django.urls import resolve, reverse
 from backoffice.views import accueil, services
 
 
-# Adresses et noms publics existant avant l'extraction de l'application.
+# Contrat des adresses publiques, y compris les modules ajoutés depuis l'extraction.
 ROUTES = (
+    ('back_office_utilisateurs', '/back-office/utilisateurs/', {}, 'get'),
+    ('back_office_utilisateur_signature', '/back-office/utilisateurs/7/signature/', {'utilisateur_id':7}, 'post'),
+    ('back_office_utilisateur_signature_image', '/back-office/utilisateurs/7/signature/image/', {'utilisateur_id':7}, 'get'),
+    ('back_office_tag_obligation', '/back-office/documents/tags/4/obligation/', {'tag_id':4}, 'post'),
+    ('back_office_reservation_supprimer', '/back-office/documents/templates/7/reservations/12345678-1234-1234-1234-123456789abc/supprimer/',
+     {'template_id':7, 'reservation_id':UUID('12345678-1234-1234-1234-123456789abc')}, 'post'),
     ('back_office_tag_champs', '/back-office/documents/tags/champs/4/', {'demarche_id':4}, 'get'),
     ('back_office_tags', '/back-office/documents/tags/', {}, 'get'),
     ('back_office_tag_creer', '/back-office/documents/tags/creer/', {}, 'post'),
@@ -82,6 +89,7 @@ class ContratBackOfficeTests(SimpleTestCase):
     def test_aucun_doublon_de_nom_de_route(self):
         from backoffice.urls import urlpatterns
         self.assertEqual(len(urlpatterns), len(ROUTES))
+        self.assertEqual({route.name for route in urlpatterns}, {name for name, *_ in ROUTES})
         self.assertEqual(len({route.name for route in urlpatterns}), len(urlpatterns))
 
     def test_toutes_les_routes_exigent_une_authentification(self):

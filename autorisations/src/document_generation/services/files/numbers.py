@@ -95,7 +95,7 @@ def number_choices(dossier, template, user, *, deduplicate=True):
 
 
 def choose_number(request, dossier, template, *, recover=None, manual=None):
-    if settings.ENVIRONMENT != 'dev' or not number_kind(template):
+    if not number_kind(template):
         raise ValidationError('Aucune numérotation disponible pour cette nature de template.')
     if manual is not None:
         manual = manual.strip()

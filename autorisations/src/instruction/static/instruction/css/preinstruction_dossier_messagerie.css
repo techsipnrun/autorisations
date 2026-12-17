@@ -43,10 +43,8 @@
     transition: background-color 0.3s ease;
 }
 
-.form_msg_box:hover {
-    transform: scale(1.05);
-    transition: transform 0.2s ease;
-    transform-origin: center;
+.form_msg_box:not(.active):hover {
+    background-color: #d7e8dc;
 }
 
 

@@ -11,8 +11,6 @@ from document_generation.services.templates.analyzer import AnalysisReport, Temp
 
 class TemplateVerificationService:
     def verify(self, template_id):
-        if settings.ENVIRONMENT != "dev":
-            raise ValueError("La vérification est réservée au développement.")
         with transaction.atomic():
             # Sérialise deux vérifications et les modifications de cette fiche.
             template = DocumentTemplate.objects.select_for_update().get(pk=template_id)

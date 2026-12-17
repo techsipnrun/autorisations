@@ -14,7 +14,7 @@
     <link rel="icon" type="image/x-icon" href="{% static 'instruction/img/favicon.ico' %}">
     
     <!-- CSS -->
-    <link rel="stylesheet" href="{% static 'instruction/css/instruction_dossier_messagerie.css' %}?v=2">
+    <link rel="stylesheet" href="{% static 'instruction/css/instruction_dossier_messagerie.css' %}?v=4">
     <link rel="stylesheet" href="{% static 'instruction/css/messagerie.css' %}?v=4">
     <link rel="stylesheet" href="{% static 'instruction/css/copie_dossier_titre.css' %}?v=4">
 
@@ -24,7 +24,7 @@
     <script src="{% static 'instruction/js/document_hover_preview.js' %}?v=56" data-jszip-url="{% static 'document_generation/vendor/jszip-3.10.2.min.js' %}" data-docx-url="{% static 'document_generation/vendor/docx-preview-0.4.1.min.js' %}" defer></script>
 <link rel="stylesheet" href="{% static 'instruction/css/tracking_signing.css' %}?v=1">
     <script src="{% static 'instruction/js/tracking_signing.js' %}?v=5" defer></script>
-    <script src="{% static 'instruction/js/tracking_pdf_export.js' %}?v=6" defer></script>
+    <script src="{% static 'instruction/js/tracking_pdf_export.js' %}?v=7" defer></script>
 </head>
 <body>
     {% include 'navbar.html' %}
@@ -37,7 +37,7 @@
             <button type="button" class="btn-copy-dossier copy-button-left-edge" data-path="{{ chemin_complet }}" aria-label="Copier le chemin d'accès du dossier" title="Copier le chemin d'accès du dossier">
                 <img class="icon-default" src="{% static 'instruction/img/copy.png' %}" alt="">
                 <img class="icon-hover" src="{% static 'instruction/img/copy.png' %}" alt="">
-                <span class="copy-feedback" role="status" aria-live="polite">Chemin copié</span>
+                <span class="copy-feedback" role="status" aria-live="polite">Emplacement copié</span>
             </button>
             <h1>DOSSIER n° {{ dossier.numero }} - {{ dossier.id_demarche.type }}</h1>
 

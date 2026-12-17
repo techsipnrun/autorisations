@@ -75,4 +75,4 @@ def back_office(request):
         }
         demarche.nommage_script_id = f"nommage-demarche-{demarche.id}"
     from backoffice.views.types_actes import contexte_types_actes
-    return render(request, "backoffice/back_office.html", {"generation_documents_dev": settings.ENVIRONMENT == "dev", "demarches_back_office": demarches, **contexte_types_actes()})
+    return render(request, "backoffice/back_office.html", {"generation_documents_dev": True, "demarches_back_office": demarches, **contexte_types_actes()})

@@ -8,17 +8,15 @@
     <link rel="icon" href="{% static 'instruction/img/favicon.ico' %}">
     <link rel="stylesheet" href="{% static 'instruction/css/dossier.css' %}?v=31">
     <link rel="stylesheet" href="{% static 'instruction/css/instruction_dossier.css' %}?v=11">
-    <link rel="stylesheet" href="{% static 'document_generation/css/dossier_generation.css' %}?v=2">
+    <link rel="stylesheet" href="{% static 'document_generation/css/dossier_generation.css' %}?v=6">
     <link rel="stylesheet" href="{% static 'document_generation/css/generation_fields.css' %}?v=45">
 </head>
 <body class="document-generation-page">
 {% include 'navbar.html' %}
-{% include 'timeline.html' with numero_dossier=dossier.numero %}
 <div class="page_instruction_dossier">
     {% breadcrumb breadcrumb_items %}
     <div class="refresh_et_timeline">
         <div class="refresh-doss"><a class="refresh-button generation-return" href="{% url 'instruction_dossier' dossier.numero %}">← Revenir sur le dossier</a></div>
-        {% include 'instruction/refacto/mini_timeline.html' %}
     </div>
     <div class="page-container generation-blocks">
         <main class="formulaire document-generation">

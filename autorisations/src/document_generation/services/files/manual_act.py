@@ -23,8 +23,6 @@ def proxy(nature):
 
 
 def active_preparation(dossier):
-    if settings.ENVIRONMENT != 'dev':
-        return None
     return ManualActPreparation.objects.filter(id_dossier=dossier, etat='ACTIVE').first()
 
 
@@ -67,8 +65,6 @@ def require_instruction(dossier):
 
 
 def select_preparation(dossier, nature, user, key, recover=None, manual=None):
-    if settings.ENVIRONMENT != 'dev':
-        raise ValidationError('Fonctionnalité disponible uniquement en développement.')
     if not nature.est_acte or not nature.actif:
         raise ValidationError('Sélectionnez une nature d’acte active.')
     if manual is not None:
@@ -109,8 +105,6 @@ def select_preparation(dossier, nature, user, key, recover=None, manual=None):
 
 
 def cancel_preparation(dossier, token):
-    if settings.ENVIRONMENT != 'dev':
-        raise ValidationError('Fonctionnalité disponible uniquement en développement.')
     with transaction.atomic():
         locked = Dossier.objects.select_for_update().get(pk=dossier.pk)
         require_instruction(locked)
@@ -191,8 +185,6 @@ def integrate_preparation(request, dossier, filename, nature, statut, file_forma
 
 def finish_instruction(dossier):
     """Appelé dans la transaction du changement d’étape, sans recycler le numéro."""
-    if settings.ENVIRONMENT != 'dev':
-        return
     ManualActPreparation.objects.filter(id_dossier=dossier, etat='ACTIVE', id_document__isnull=False).update(
         etat='UTILISE', date_fin=timezone.now())
     ManualActPreparation.objects.filter(id_dossier=dossier, etat='ACTIVE').update(etat='ABANDONNE', date_fin=timezone.now())

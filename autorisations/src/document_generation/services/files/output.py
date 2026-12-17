@@ -1,4 +1,4 @@
-"""Écriture exclusive d'un DOCX sur le NAS dev, sans création en BDD."""
+"""Écriture exclusive d'un DOCX sur le NAS, sans création en BDD."""
 
 import logging
 import ntpath
@@ -38,13 +38,13 @@ def _missing(exc):
 def _unc(value):
     value = (value or '').strip().replace('/', '\\')
     if not value.startswith('\\\\'):
-        raise DocumentOutputError("La racine NAS dev est invalide.")
+        raise DocumentOutputError("La racine NAS est invalide.")
     return '\\\\' + '\\'.join(part for part in value.split('\\') if part) + '\\'
 
 
 def _relative(value):
     if not value or value.startswith(('/', '\\')) or ntpath.splitdrive(value)[0]:
-        raise DocumentOutputError("La destination doit rester relative au NAS dev.")
+        raise DocumentOutputError("La destination doit rester relative au NAS.")
     parts = value.removesuffix('/').split('/')
     if any(part in ('', '.', '..') or part.endswith((' ', '.')) for part in parts) or re.search(r'[\\<>:"|?*\x00-\x1f{}]', value):
         raise DocumentOutputError("La destination du fichier généré est invalide.")
@@ -59,20 +59,27 @@ def _assert_directory(path):
         raise DocumentOutputError("La destination configurée n'est pas un dossier.")
 
 
-def dev_nas_root():
-    if settings.ENVIRONMENT != 'dev':
-        raise DocumentOutputError('Accès NAS réservé au développement.')
-    root = _unc(dotenv_values(Path(settings.BASE_DIR) / '.env.dev').get('NAS_ROOT'))
-    prod_root = dotenv_values(Path(settings.BASE_DIR) / '.env.prod').get('NAS_ROOT')
-    if prod_root:
-        prod_root = _unc(prod_root)
+def active_nas_root():
+    environment = settings.ENVIRONMENT
+    if environment not in ('dev', 'prod'):
+        raise DocumentOutputError('Environnement NAS inconnu.')
+    root = _unc(dotenv_values(Path(settings.BASE_DIR) / f'.env.{environment}').get('NAS_ROOT'))
+    other = 'prod' if environment == 'dev' else 'dev'
+    other_root = dotenv_values(Path(settings.BASE_DIR) / f'.env.{other}').get('NAS_ROOT')
+    if other_root:
+        other_root = _unc(other_root)
         try:
-            common = ntpath.commonpath([root, prod_root]).rstrip('\\').casefold()
+            common = ntpath.commonpath([root, other_root]).rstrip('\\').casefold()
         except ValueError:
-            common = None  # Partages distincts.
-        if common in (root.rstrip('\\').casefold(), prod_root.rstrip('\\').casefold()):
-            raise DocumentOutputError("Les racines NAS dev et production doivent être distinctes et séparées.")
+            common = None
+        if common in (root.rstrip('\\').casefold(), other_root.rstrip('\\').casefold()):
+            raise DocumentOutputError('Les racines NAS et production doivent rester distinctes.')
     return root
+
+
+# Alias pour les appels historiques ; la racine suit l'environnement actif.
+def dev_nas_root():
+    return active_nas_root()
 
 
 def resolve_destination(template, dossier):
@@ -89,14 +96,12 @@ def resolve_destination(template, dossier):
     parts = _relative(relative)
     folder = ntpath.join(root, *parts)
     if ntpath.commonpath([root, folder]).rstrip('\\').casefold() != root.rstrip('\\').casefold():
-        raise DocumentOutputError("La destination doit rester sous la racine NAS dev.")
+        raise DocumentOutputError("La destination doit rester sous la racine NAS.")
     return root, parts, folder
 
 
 class DocumentOutputService:
     def save(self, buffer, template, dossier, *, filename_pattern=None, document_number=None):
-        if settings.ENVIRONMENT != 'dev':
-            raise DocumentOutputError("La génération de fichier est autorisée uniquement en dev.")
         folder = filename = name = None
         try:
             if template.erreurs_configuration():
@@ -154,5 +159,5 @@ class DocumentOutputService:
                 raise DocumentOutputError(f"Impossible de générer le fichier {name or filename} ici : {folder}. {exc}") from exc
             raise
         except (OSError, SMBException, ValueError, ValidationError) as exc:
-            destination = f" {name or filename} ici : {folder}." if folder and filename else " sur le NAS dev."
+            destination = f" {name or filename} ici : {folder}." if folder and filename else " sur le NAS."
             raise DocumentOutputError(f"Impossible de générer le fichier{destination} Vérifiez la destination et les droits d'accès.") from exc

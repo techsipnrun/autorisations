@@ -95,9 +95,8 @@ class TemplateVerificationTests(SimpleTestCase):
         create.assert_not_called()
 
     @override_settings(ENVIRONMENT="prod")
-    def test_service_interdit_en_prod(self):
-        with self.assertRaises(ValueError):
-            TemplateVerificationService().verify(1)
+    def test_prod_service_autorise_en_prod(self):
+        self.test_synchronisation_complete_meme_avec_une_balise_inconnue()
 
 
 @override_settings(ENVIRONMENT="dev")
@@ -130,9 +129,8 @@ class DocumentsBackofficeTests(SimpleTestCase):
             documents.catalogue(self.request(superuser=False))
 
     @override_settings(ENVIRONMENT="prod")
-    def test_routes_inaccessibles_en_prod(self):
-        with self.assertRaises(Http404):
-            documents.catalogue(self.request())
+    def test_prod_routes_accessibles_en_prod(self):
+        self.test_acces_restreint_aux_superutilisateurs()
 
     def test_verification_refuse_get(self):
         self.assertEqual(documents.verifier(self.request(), 1).status_code, 405)
@@ -157,9 +155,8 @@ class DocumentsBackofficeTests(SimpleTestCase):
             documents.telecharger(self.request(superuser=False), 1)
 
     @override_settings(ENVIRONMENT="prod")
-    def test_telechargement_interdit_en_prod(self):
-        with self.assertRaises(Http404):
-            documents.telecharger(self.request(), 1)
+    def test_prod_telechargement_autorise_en_prod(self):
+        self.test_telechargement_source_sans_generation()
 
     def test_catalogue_lit_sans_verifier(self):
         with patch("backoffice.views.documents.DocumentTemplate.objects.select_related") as templates:
@@ -233,9 +230,8 @@ class DocumentsBackofficeTests(SimpleTestCase):
             documents.enregistrer(self.request("post", superuser=False), 1)
 
     @override_settings(ENVIRONMENT="prod")
-    def test_edition_interdite_en_prod(self):
-        with self.assertRaises(Http404):
-            documents.enregistrer(self.request("post"), 1)
+    def test_prod_edition_autorisee_en_prod(self):
+        self.test_edition_invalide_ne_sauvegarde_pas()
 
     def test_formulaire_ne_permet_pas_edition_du_rapport(self):
         from document_generation.forms import DocumentTemplateForm
@@ -277,8 +273,6 @@ class DocumentsBackofficeTests(SimpleTestCase):
         self.assertEqual(documents.enregistrer(self.request()).status_code, 405)
         with self.assertRaises(PermissionDenied):
             documents.enregistrer(self.request('post', superuser=False))
-        with override_settings(ENVIRONMENT='prod'), self.assertRaises(Http404):
-            documents.enregistrer(self.request('post'))
         with patch('backoffice.views.documents.transaction.atomic', return_value=nullcontext()), patch(
             'document_generation.forms.DocumentTemplateForm'
         ) as form:

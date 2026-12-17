@@ -52,8 +52,6 @@ def _scroll_position(request):
 
 
 def _dossier_context(request, num_dossier):
-    if settings.ENVIRONMENT != "dev":
-        raise Http404
     dossier = get_object_or_404(Dossier.objects.select_related("id_demarche", "id_etape_dossier", "id_groupeinstructeur"), numero=num_dossier)
     request.dossier_courant = dossier
     if not request.user.is_superuser and not est_concerne_par_le_dossier(request.user, dossier):
@@ -89,10 +87,8 @@ def dossier_generation(request, num_dossier):
     ).distinct().order_by("nom")
     templates = [template for template in candidates if not template.erreurs_configuration()]
     original = dossier.id_demarche
-    from instruction.utils.dossier_utils import build_timeline_for_dossier
     shell = {
         "dossier": dossier, "demarche": original, "etape_actuelle": dossier.id_etape_dossier,
-        "dossier_actions": build_timeline_for_dossier(dossier),
         "demarches_generation": demarches, "selected_demarche": selected, "templates_generation": templates,
         "breadcrumb_items": [
             {"label": "Instruction", "url": "/instruction/"},

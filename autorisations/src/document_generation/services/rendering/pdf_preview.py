@@ -23,8 +23,6 @@ class PreviewBusyError(PdfPreviewError):
 
 
 def preview_root():
-    if settings.ENVIRONMENT != "dev":
-        raise PdfPreviewError("Les aperçus sont réservés au développement.")
     root = Path(getattr(settings, "DOCUMENT_PREVIEW_ROOT", Path(tempfile.gettempdir()) / "agida_document_generation"))
     if (not root.is_absolute() or str(root.resolve()).startswith(("\\\\", "//"))
             or root.is_symlink() or not root.resolve().is_relative_to(Path(tempfile.gettempdir()).resolve())):

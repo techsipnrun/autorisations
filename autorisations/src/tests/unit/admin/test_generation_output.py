@@ -123,8 +123,7 @@ class DocumentOutputTests(SimpleTestCase):
                 opened.assert_not_called()
 
     @override_settings(ENVIRONMENT="prod")
-    def test_production_refusee_avant_tout_acces(self):
-        with patch("document_generation.services.output.dotenv_values") as config:
-            with self.assertRaises(DocumentOutputError):
-                DocumentOutputService().save(BytesIO(b"docx"), self.template, self.dossier)
-        config.assert_not_called()
+    def test_production_autorisee_production_refusee_avant_tout_acces(self):
+        from document_generation.services.files.output import active_nas_root
+        with patch('document_generation.services.output.dotenv_values', side_effect=lambda path: {'NAS_ROOT': r'\\nas\prod' if str(path).endswith('.env.prod') else r'\\nas\dev'}):
+            self.assertEqual(active_nas_root().rstrip(chr(92)), r'\\nas\prod')

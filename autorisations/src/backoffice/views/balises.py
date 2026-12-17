@@ -31,11 +31,11 @@ def serialiser(balise):
             'id_template': balise.id_template_id,
             'template_nom': balise.id_template.nom if balise.id_template_id else '',
             'id': balise.pk, 'mode': balise.mode,
-            'source': balise.source or (Balise.Source.MANUELLE if balise.mode == Balise.Mode.A_RENSEIGNER else Balise.Source.AGIDA),
+            'source': Balise.Source.FORMULAIRE if balise.source==Balise.Source.CALCULEE else balise.source or (Balise.Source.MANUELLE if balise.mode == Balise.Mode.A_RENSEIGNER else Balise.Source.AGIDA),
             'source_propriete': balise.source_propriete or (balise.code if not balise.source and balise.mode == Balise.Mode.CONNUE else ''),
             'sources': [{'id_demarche': row.id_demarche_id, 'id_champ': row.id_champ_id,
                          'demarche': row.id_demarche.type, 'champ': row.id_champ.nom,
-                         'conversion_booleenne': row.conversion_booleenne} for row in balise.sources_champs.all()],
+                         'conversion_booleenne': {'condition':'compare','operateur':'eq','precision':'day'} if balise.source==Balise.Source.CALCULEE else row.conversion_booleenne, 'id_champ_secondaire':row.id_champ_secondaire_id} for row in balise.sources_champs.all()],
             'erreurs': source_errors(balise)}
 
 
@@ -109,7 +109,7 @@ def valider_sources(raw, source, value_type=None):
         pairs = [(identifier(row['id_demarche']), identifier(row['id_champ'])) for row in rows]
     except (ValueError, TypeError, KeyError):
         raise ValidationError('Les sources de formulaire sont invalides.') from None
-    if source != Balise.Source.FORMULAIRE:
+    if source not in (Balise.Source.FORMULAIRE, Balise.Source.CALCULEE):
         if pairs:
             raise ValidationError('Cette origine ne peut pas contenir de sources de formulaire.')
         return []
@@ -121,7 +121,27 @@ def valider_sources(raw, source, value_type=None):
     for (demarche, champ), raw_row in zip(pairs, rows):
         if champ not in fields or fields[champ].id_demarche_id != demarche:
             raise ValidationError('Un champ ne correspond pas à la démarche sélectionnée.')
-        if value_type and fields[champ].id_champ_type_id:
+        rule=raw_row.get('conversion_booleenne') or {}
+        comparison=isinstance(rule,dict) and rule.get('condition')=='compare'
+        if comparison:
+            if value_type!='BOOLEAN':raise ValidationError('Une comparaison exige le type Oui/Non.')
+            try:second=identifier(raw_row.get('id_champ_secondaire'))
+            except (TypeError,ValueError):raise ValidationError('Choisissez le second champ.')
+            if second==champ:raise ValidationError('Choisissez un second champ différent du premier.')
+            second_field=Champ.objects.select_related('id_champ_type').filter(pk=second,id_demarche_id=demarche).first()
+            if not second_field:raise ValidationError('Le second champ doit appartenir à la démarche.')
+            from document_generation.services.sources.field_comparison import validate
+            try:validate(rule,fields[champ].id_champ_type.type,second_field.id_champ_type.type)
+            except ValueError as exc:raise ValidationError(str(exc)) from exc
+        elif source == Balise.Source.CALCULEE:
+            from document_generation.services.sources.catalogue_sources import date_field_type
+            if value_type != 'BOOLEAN':raise ValidationError('Une valeur calculée doit être de type Oui/Non.')
+            try:second=identifier(raw_row.get('id_champ_secondaire'))
+            except (TypeError,ValueError):raise ValidationError('Choisissez le second champ date/heure.')
+            second_field=Champ.objects.select_related('id_champ_type').filter(pk=second,id_demarche_id=demarche).first()
+            if not second_field or not date_field_type(second_field.id_champ_type.type) or not date_field_type(fields[champ].id_champ_type.type):
+                raise ValidationError('Choisissez deux champs date/heure de la démarche.')
+        elif value_type and fields[champ].id_champ_type_id:
             error = formulaire_type_error(fields[champ].id_champ_type.type, value_type, raw_row.get('conversion_booleenne'))
             if error:
                 raise ValidationError(f'« {fields[champ].nom} » : {error}')
@@ -140,7 +160,7 @@ def enregistrer(request, balise_id=None):
                 return JsonResponse({'erreur': 'Vérifiez les champs de la balise.', 'fields': form.errors.get_json_data()}, status=400)
             pairs = valider_sources(request.POST.get('sources', '[]'), form.cleaned_data['source'], form.cleaned_data['type'])
             template = form.cleaned_data.get('id_template')
-            if form.cleaned_data['source'] == Balise.Source.FORMULAIRE and template:
+            if form.cleaned_data['source'] in (Balise.Source.FORMULAIRE, Balise.Source.CALCULEE) and template:
                 allowed = set(template.demarches.values_list('pk', flat=True))
                 if allowed and any(demarche not in allowed for demarche, _ in pairs):
                     raise ValidationError('Choisissez uniquement les démarches associées au template sélectionné.')
@@ -149,7 +169,7 @@ def enregistrer(request, balise_id=None):
             raw_sources = json.loads(request.POST.get('sources', '[]'))
             conversions = {(int(raw['id_demarche']),int(raw['id_champ'])):raw.get('conversion_booleenne') or {} for raw in raw_sources}
             BaliseSourceChamp.objects.bulk_create([BaliseSourceChamp(id_balise=balise, id_demarche_id=d, id_champ_id=c,
-                conversion_booleenne=conversions.get((d,c),{})) for d,c in pairs])
+                conversion_booleenne=conversions.get((d,c),{}), id_champ_secondaire_id=next((raw.get('id_champ_secondaire') for raw in raw_sources if int(raw['id_demarche'])==d and int(raw['id_champ'])==c),None) if balise.source==Balise.Source.CALCULEE or conversions.get((d,c),{}).get('condition')=='compare' else None) for d,c in pairs])
             impacted = TemplateBalise.objects.filter(code=balise.code)
             if balise.source != Balise.Source.AGIDA:
                 impacted = impacted.filter(id_template_id=balise.id_template_id)

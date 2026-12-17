@@ -113,8 +113,6 @@ class HistoryApiTests(SimpleTestCase):
                 'document_generation.views.est_concerne_par_le_dossier',return_value=False
             ), self.assertRaises(PermissionDenied):
                 view(request,*args)
-            with override_settings(ENVIRONMENT='prod'), self.assertRaises(Http404):
-                view(request,*args)
 
     def test_mutations_interdites_en_get(self):
         request=RequestFactory().get('/');request.user=SimpleNamespace(is_authenticated=True)

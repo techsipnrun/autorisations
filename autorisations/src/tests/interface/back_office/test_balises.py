@@ -20,13 +20,13 @@ class BalisesInterfaceTests(SimpleTestCase):
         history.replaceState(null,'','#documents/balises/nouvelle?code=projet.commune&template=1');
         let saved=null, reads=0;
         const payload={balises:[{id:43,code:'projet.inactive',libelle:'Balise inactive',actif:false,erreurs:[],mode:'A_RENSEIGNER'}],proprietes:[{categorie:'Dossier',code:'dossier.numero',nom:'Numéro du dossier'},{categorie:'Avis',code:'avis.cs',nom:'Avis du CS'},{categorie:'Avis',code:'avis.reponse_cs',nom:'Reponse du CS'}],
-            types:[{code:'TEXT',nom:'Texte'},{code:'INTEGER',nom:'Entier'},{code:'LIST',nom:'Liste répétable (texte)'},{code:'MULTISELECT',nom:'Choix multiples'}],demarches:[{id:14,nom:'Test'},{id:99,nom:'Autre'}],
+            types:[{code:'BOOLEAN',nom:'Oui/Non'},{code:'TEXT',nom:'Texte'},{code:'INTEGER',nom:'Entier'},{code:'LIST',nom:'Liste répétable (texte)'},{code:'MULTISELECT',nom:'Choix multiples'}],demarches:[{id:14,nom:'Test'},{id:99,nom:'Autre'}],
             templates:[{id:1,nom:'Template Test',demarche_ids:[14],balise_codes:['projet.commune']},
                 {id:2,nom:'Template global',demarche_ids:[],balise_codes:['projet.inactive']},
                 {id:3,nom:'Template autre',demarche_ids:[99],balise_codes:['projet.commune']}]};
         const response=data=>new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json'}});
         window.fetch=async(url,options={})=>{
-            if(url.includes('/champs/14/')) return response({champs:[{id:7,nom:'Commune',type:'Texte',erreurs_types:{INTEGER:'Champ incompatible avec Entier.'}},{id:8,nom:'Libelle de champ tres long '.repeat(30),type:'Texte'}]});
+            if(url.includes('/champs/14/')) return response({champs:[{id:9,nom:'Debut',type:'datetime'},{id:10,nom:'Fin',type:'datetime'},{id:7,nom:'Commune',type:'Texte',erreurs_types:{INTEGER:'Champ incompatible avec Entier.'}},{id:8,nom:'Libelle de champ tres long '.repeat(30),type:'Texte'}]});
             if(options.method==='POST') {
                 if(options.body.get('csrfmiddlewaretoken')!=='test-token') throw new Error('CSRF absent');
                 const sources=JSON.parse(options.body.get('sources'));
@@ -71,7 +71,7 @@ class BalisesInterfaceTests(SimpleTestCase):
                 const popup=document.querySelector('.bo-balise-field-options'),bounds=popup.getBoundingClientRect();
                 if(popup.hidden || bounds.left<0 || bounds.right>innerWidth || bounds.bottom>innerHeight || popup.scrollWidth>popup.clientWidth+1) throw new Error('Menu de champs hors ecran '+JSON.stringify({left:bounds.left,right:bounds.right,bottom:bounds.bottom,height:innerHeight,scroll:popup.scrollWidth,width:popup.clientWidth}));
                 const search=popup.querySelector('input[type="search"]');
-                search.value=popup.querySelector('button').textContent.split(' ')[0];
+                search.value='Commune';
                 search.dispatchEvent(new Event('input',{bubbles:true}));
                 await new Promise(resolve=>setTimeout(resolve,0));
                 const option=popup.querySelector('button:not([hidden])');
@@ -144,6 +144,22 @@ class BalisesInterfaceTests(SimpleTestCase):
                 form.elements.choix.value='Drone\\nULM';form.elements.choix.dispatchEvent(new Event('input'));
                 form.elements.type.value='TEXT';form.elements.type.dispatchEvent(new Event('change'));
                 if(!document.querySelector('[data-balise-choices]').hidden || form.elements.choix.required) throw Error('Choix restes obligatoires');
+                form.elements.source.value='FORMULAIRE';form.elements.source.dispatchEvent(new Event('change'));
+                form.elements.id_template.value='1';form.elements.id_template.dispatchEvent(new Event('change'));
+                await wait(()=>document.querySelector('[data-second-field] option[value="9"]'));
+                const treatment=document.querySelector('[data-source-treatment]');treatment.value='compare';treatment.dispatchEvent(new Event('change'));
+                if(form.elements.type.value!=='BOOLEAN')throw Error('Calculated value is not boolean');
+                if(document.querySelector('[data-balise-mappings]').hidden)throw Error('Calculation configuration hidden');
+                const secondField=document.querySelector('[data-second-field]');
+                if(secondField.closest('label').hidden || !secondField.required || secondField.disabled)throw Error('Second date not editable');
+                if(!document.querySelector('[data-boolean-conversion]').hidden)throw Error('Text conversion shown for dates');
+                const firstField=document.querySelector('[data-source-champ]');firstField.value='9';firstField.dispatchEvent(new Event('change',{bubbles:true}));
+                if(!secondField.querySelector('option[value="9"]').disabled)throw Error('First field available as second');
+                secondField.value='10';secondField.dispatchEvent(new Event('change',{bubbles:true}));
+                const operation=document.querySelector('[data-comparison-operation]');operation.value='eq_instant';operation.dispatchEvent(new Event('change',{bubbles:true}));
+                if(document.querySelector('[data-comparison-precision]').value!=='instant' || !document.querySelector('[data-comparison-precision]').closest('label').hidden)throw Error('Date precision not integrated into condition');
+                firstField.value='10';firstField.dispatchEvent(new Event('change',{bubbles:true}));
+                if(secondField.value)throw Error('Second field equals changed first field');
                 result.textContent='BALISES_OK';
             }catch(error){result.textContent=error.stack;}
         });
