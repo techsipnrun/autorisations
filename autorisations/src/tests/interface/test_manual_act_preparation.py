@@ -41,7 +41,7 @@ class ManualActPreparationInterfaceTests(SimpleTestCase):
         window.fetch=async(url,options={})=>{
             const response=data=>new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json'}});
             if(String(url).includes('/history/')) return response({missing:0,unknown:0,blocked:false,recognized_files:historyFiles});
-            if(String(url).includes('?nature=')) return response({choices:[{key:'d:8:1',display:'DIR-I-2026-0011',numero:'2026-0011',dossier:456}]});
+            if(String(url).includes('?nature=')) return response({choices:String(url).includes('?nature=5')?[]:[{key:'d:8:1',display:'DIR-I-2026-0011',numero:'2026-0011',dossier:456}]});
             if(options.method==='POST'){
                 posts++;const body=options.body;
                 if(body.get('csrfmiddlewaretoken')!=='test-token' || body.get('confirmed')!=='1') throw new Error('Confirmation ou CSRF absent');
@@ -77,6 +77,8 @@ class ManualActPreparationInterfaceTests(SimpleTestCase):
                 nature.value='4';nature.dispatchEvent(new Event('change'));
                 if(get('generate').getAttribute('href').includes('template=')) throw new Error('Plusieurs templates preselectionnes');
                 nature.value='5';nature.dispatchEvent(new Event('change'));
+                await wait(()=>get('recover').title.startsWith('Aucun'));
+                get('recover').click();if(!get('recover').disabled || get('dialog').open)throw Error('Empty recovery must stay disabled without dialog');
                 if(!get('options').hidden || get('number-options').hidden) throw new Error('Mode manuel automatique absent');
                 nature.value='3';nature.dispatchEvent(new Event('change'));get('manual').click();
                 get('reserve').click();if(posts!==0) throw new Error('Reservation sans accord');
@@ -106,7 +108,7 @@ class ManualActPreparationInterfaceTests(SimpleTestCase):
                 get('cancel').click();await wait(()=>get('current').hidden);
                 if(nature.value!=='' || posts!==2) throw new Error('Annulation incorrecte');
                 for(const form of document.querySelectorAll('form')) if(form.querySelector('[name=manual_preparation]') || form.querySelector('select').disabled) throw new Error('Ancienne preparation conservee');
-                nature.value='3';nature.dispatchEvent(new Event('change'));get('manual').click();get('recover').click();
+                nature.value='3';nature.dispatchEvent(new Event('change'));get('manual').click();await wait(()=>!get('recover').disabled);get('recover').click();
                 await wait(()=>get('dialog').open);
                 if(!get('confirm').disabled || !get('choice').options[1].textContent.includes('456')) throw new Error('Choix recuperation incorrect');
                 get('choice').value='d:8:1';get('choice').dispatchEvent(new Event('change'));get('confirm').click();

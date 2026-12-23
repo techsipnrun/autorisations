@@ -82,6 +82,9 @@
                 ['INTEGER','DECIMAL'].includes(type) ? (input.value==='' ? null : Number(input.value)) :
                 type==='MULTISELECT' ? inputs.filter(item=>item.name===input.name && item.checked).map(item=>item.value) :
                 type==='LIST' ? inputs.filter(item=>item.name===input.name).map(item=>item.value).filter(Boolean) : input.value;
+            const other=input.closest('[data-other-choice]')?.querySelector('[data-other-choice-text]')?.value.trim();
+            if(values[code]==='__agida_other__')values[code]=other || '';
+            else if(Array.isArray(values[code]))values[code]=values[code].map(item=>item==='__agida_other__' ? other || '' : item);
         }
         for(const input of inputs) {
             const visible=truth(evaluate(conditions.rules[input.dataset.baliseCode],values));
@@ -96,6 +99,12 @@
     }
     function refreshValidity() {
         refreshConditions();
+        for(const group of form.querySelectorAll('[data-other-choice]')) {
+            const text=group.querySelector('[data-other-choice-text]');
+            const selected=[...group.querySelectorAll('select option:checked,input[type=checkbox]:checked')].some(item=>item.value==='__agida_other__');
+            const visible=selected && !group.closest('.field')?.hidden;
+            text.closest('label').hidden=!visible;text.disabled=!visible;text.required=visible;
+        }
         for(const button of form.querySelectorAll('[data-known-reset]')) {
             button.hidden=!button.control.dataset.defaultValue.trim() || button.control.value===button.control.dataset.defaultValue;
         }
@@ -147,7 +156,11 @@
         if(numberControl) numberControl.hidden=!valid;
         if(number && !number.value) valid=false;
         if(form.querySelector('.output-variable.is-pending')) valid=false;
-        document.querySelectorAll('[data-requires-valid-form]').forEach(button=>{button.disabled=!valid || form.getAttribute('aria-busy')==='true';});
+        document.querySelectorAll('[data-requires-valid-form]').forEach(button=>{
+            button.disabled=!valid || form.getAttribute('aria-busy')==='true';
+            const help=button.closest('[data-generation-submit-help]');
+            if(help)help.title=!valid ? 'Il reste des champs obligatoires à renseigner' : '';
+        });
         form.dataset.generationValid=String(valid);
         form.dispatchEvent(new Event('generation-validity'));
     }

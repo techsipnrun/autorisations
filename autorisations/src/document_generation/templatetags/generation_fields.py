@@ -1,7 +1,15 @@
 from django import template
+from django.forms.utils import ErrorList
 from autorisations.models.models_generation import Balise
 
 register = template.Library()
+
+
+@register.filter
+def information_errors(field):
+    """La chips signale les valeurs manquantes ; conserver les autres erreurs."""
+    return ErrorList([message for error in field.errors.as_data()
+                      if error.code != 'required' for message in error.messages])
 
 
 @register.simple_tag

@@ -32,7 +32,7 @@
             {% include 'document_generation/output_filename.html' %}
             {% include 'document_generation/number_controls.html' %}
             <div class="actions">
-                <button type="submit" name="action" value="generate_file" data-requires-valid-form disabled>Générer le fichier</button>
+                <span data-generation-submit-help title="Il reste des champs obligatoires à renseigner"><button type="submit" name="action" value="generate_file" data-requires-valid-form disabled>Générer le fichier</button></span>
             </div>
             {% include 'document_generation/generation_success.html' %}
             {% if generation_error %}<div class="generation-file-result errors" role="alert">{{ generation_error }}</div>{% endif %}

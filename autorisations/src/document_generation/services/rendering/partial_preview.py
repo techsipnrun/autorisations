@@ -42,7 +42,10 @@ def partial_preview_context(prepared, form, known_form, *, known_edited=False,
         if invalid or valeur_vide(value):
             value = [] if balise.type == 'LIST' else None
         if balise.type == 'MULTISELECT' and isinstance(value, (list, tuple)):
-            value = ', '.join(choice for choice in balise.choix if choice in value)
+            ordered = [choice for choice in balise.choix if choice in value]
+            if getattr(balise, 'autoriser_autre', False):
+                ordered.extend(dict.fromkeys(v for v in value if v not in balise.choix))
+            value = getattr(balise, 'separateur', ', ').join(ordered)
         set_nested_value(context, balise.code, value)
     if numbering_kind and not any(b.code == 'document.numero' for b in prepared['balises']):
         set_nested_value(context, 'document.numero', number)

@@ -87,7 +87,7 @@ class Balise(models.Model):
         DATE = "DATE", "Date"
         BOOLEAN = "BOOLEAN", "Oui / Non"
         LIST = "LIST", "Liste répétable (texte)"
-        SELECT = "SELECT", "Liste simple"
+        SELECT = "SELECT", "Liste à choix simple"
         MULTISELECT = "MULTISELECT", "Liste à choix multiples"
 
     id = models.AutoField(primary_key=True)
@@ -105,32 +105,37 @@ class Balise(models.Model):
     source = models.CharField(max_length=12, choices=Source.choices, blank=True, default="")
     source_propriete = models.CharField(max_length=150, blank=True, default="")
     choix = models.JSONField(default=list, blank=True, verbose_name="Choix proposés")
+    separateur = models.CharField(max_length=50, default=", ", blank=True, verbose_name="Séparateur")
+    autoriser_autre = models.BooleanField(default=False, verbose_name="Autoriser un choix Autre")
+    valeur_defaut = models.JSONField(null=True, blank=True, default=None, verbose_name="Valeur par défaut")
     libelle_element = models.CharField(max_length=100, blank=True, default="Élément", verbose_name="Libellé d'un élément")
     id_template = models.ForeignKey('DocumentTemplate', models.CASCADE, null=True, blank=True,
         db_column='id_template', related_name='balises_locales', verbose_name='Template de rattachement')
 
     @staticmethod
     def perimetre(template=None):
-        scope = Q(source='AGIDA', id_template__isnull=True)
+        scope = Q(source__in=['AGIDA','MANUELLE'], id_template__isnull=True)
         if template is not None and template.pk:
             scope |= Q(id_template_id=template.pk, source__in=['FORMULAIRE', 'MANUELLE', 'CALCULEE'])
         return scope
+
+    def conflits_code(self):
+        others = Balise.objects.filter(code=self.code).exclude(pk=self.pk)
+        if self.id_template_id is None:
+            return others
+        return others.filter(Q(id_template__isnull=True) | Q(id_template_id=self.id_template_id))
 
     def clean(self):
         super().clean()
         if self.source == self.Source.AGIDA:
             if self.id_template_id:
                 raise ValidationError({'id_template': 'Une balise AGIDA est globale et ne doit pas être rattachée à un template.'})
-        elif self.source in (self.Source.FORMULAIRE, self.Source.MANUELLE, self.Source.CALCULEE) and not self.id_template_id:
+        elif self.source in (self.Source.FORMULAIRE, self.Source.CALCULEE) and not self.id_template_id:
             raise ValidationError({'id_template': 'Choisissez le template auquel appartient cette balise.'})
         if self.code and self.source:
-            others = Balise.objects.filter(code=self.code).exclude(pk=self.pk)
-            if self.source == self.Source.AGIDA:
-                conflict = others.filter(Q(source='AGIDA') | Q(id_template__isnull=False)).exists()
-            else:
-                conflict = others.filter(Q(source='AGIDA', id_template__isnull=True) | Q(id_template_id=self.id_template_id)).exists() if self.id_template_id else False
+            conflict = self.conflits_code().exists()
             if conflict:
-                raise ValidationError({'code': 'Ce code existe déjà dans ce périmètre ou entre en conflit avec une balise AGIDA globale.'})
+                raise ValidationError({'code': ValidationError('Ce code est déjà utilisé par une balise dans un périmètre incompatible.', code='scope_conflict')})
         if self.pk and self.id_template_id and TemplateBalise.objects.filter(id_balise_id=self.pk).exclude(id_template_id=self.id_template_id).exists():
             raise ValidationError({'id_template': 'Cette définition est encore utilisée par un autre template. Son périmètre ne peut pas être modifié ainsi.'})
         if self.code == 'document.numero' and not (
@@ -138,15 +143,25 @@ class Balise(models.Model):
             and self.source_propriete == 'document.numero' and self.type == self.Type.TEXT
         ):
             raise ValidationError('document.numero est une balise système obligatoire de type Texte, source AGIDA document.numero.')
-        if self.type == self.Type.MULTISELECT:
+        if self.source != self.Source.MANUELLE or self.type not in (self.Type.SELECT, self.Type.MULTISELECT):
+            self.autoriser_autre = False
+        if self.type in (self.Type.SELECT, self.Type.MULTISELECT):
             if self.source != self.Source.MANUELLE:
                 raise ValidationError({'type': 'Les choix multiples sont réservés à la saisie instructeur.'})
             if (not isinstance(self.choix, list) or not 1 <= len(self.choix) <= 100
                     or any(not isinstance(c, str) or not c.strip() or len(c) > 200 for c in self.choix)
                     or len({c.strip().casefold() for c in self.choix}) != len(self.choix)):
                 raise ValidationError({'choix': 'Indiquez de 1 à 100 choix distincts, non vides (200 caractères maximum chacun).'})
+            if '__agida_other__' in self.choix:
+                raise ValidationError({'choix': 'Ce code de choix est réservé au choix Autre.'})
         if self.type == self.Type.LIST and self.mode != self.Mode.A_RENSEIGNER:
             raise ValidationError({"type": "La liste répétable est réservée à la saisie instructeur pour le moment."})
+        if self.valeur_defaut is not None:
+            from document_generation.services.generation.default_values import validate_default
+            try:
+                self.valeur_defaut = validate_default(self)
+            except ValidationError as exc:
+                raise ValidationError({'valeur_defaut': exc.messages}) from exc
         if not self.source:
             return  # Compatibilité des anciennes définitions.
         expected = self.Mode.A_RENSEIGNER if self.source == self.Source.MANUELLE else self.Mode.CONNUE
@@ -176,6 +191,7 @@ class Balise(models.Model):
 
 
 class BaliseSourceChamp(models.Model):
+    priorite = models.PositiveIntegerField(default=0)
     id_champ_secondaire = models.ForeignKey('autorisations.Champ', models.RESTRICT, null=True, blank=True,
         db_column='id_champ_secondaire', related_name='+')
     conversion_booleenne = models.JSONField(default=dict, blank=True)
@@ -194,7 +210,8 @@ class BaliseSourceChamp(models.Model):
         db_table = '"generation"."balise_source_champ"'
         verbose_name = 'Source formulaire d’une balise'
         verbose_name_plural = 'Sources formulaire des balises'
-        constraints = [models.UniqueConstraint(fields=("id_balise", "id_demarche"), name="generation_balise_source_demarche_unique")]
+        ordering = ['priorite', 'pk']
+        constraints = [models.UniqueConstraint(fields=("id_balise", "id_demarche", "id_champ"), name="generation_balise_source_champ_unique")]
 
 
 class DocumentTemplate(models.Model):
@@ -325,6 +342,8 @@ class TemplateBalise(models.Model):
     id_balise = models.ForeignKey(
         Balise, models.SET_NULL, db_column="id_balise", null=True, blank=True,
     )
+
+    valeur_defaut = models.JSONField(null=True, blank=True, default=None)
 
     def clean(self):
         super().clean()

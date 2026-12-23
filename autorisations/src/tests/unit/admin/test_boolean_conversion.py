@@ -4,6 +4,12 @@ from document_generation.services.sources.catalogue_sources import formulaire_ty
 
 
 class BooleanConversionTests(SimpleTestCase):
+    def test_not_contains_excludes_each_search_word(self):
+        rule={'condition':'not_contains','texte':'bivouac tente'}
+        self.assertTrue(convert('Retour le soir',rule))
+        for value in ('Un BIVOUAC', 'Une tente', 'Bivouac sous tente'):
+            self.assertFalse(convert(value,rule))
+        self.assertFalse(convert('MangÉ',{'condition':'not_contains','texte':'mange'}))
     def test_contains_normalizes_both_sides(self):
         for value,text in [('Mangé au refuge','mange'),('JEAN–PAUL','jean-paul'),
                            ('Jean Paul','JEAN–PAUL'),('Étape : Jean-Paul !','jean paul')]:
@@ -25,8 +31,13 @@ class BooleanConversionTests(SimpleTestCase):
         for value in ('0','Non',False):
             self.assertTrue(convert(value,{'condition':'nonempty'}))
 
+    def test_not_equals_uses_the_same_normalization(self):
+        rule={'condition':'not_equals','texte':'mange au refuge'}
+        self.assertFalse(convert('Mangé AU refuge!',rule))
+        self.assertTrue(convert('Retour le soir',rule))
+
     def test_missing_answer_remains_missing_for_every_condition(self):
-        for condition in ('contains','equals','nonempty'):
+        for condition in ('contains','not_contains','equals','not_equals','nonempty'):
             for value in (None,'','  '):
                 self.assertIsNone(convert(value,{'condition':condition,'texte':'mange'}))
 

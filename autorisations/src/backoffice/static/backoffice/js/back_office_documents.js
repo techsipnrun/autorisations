@@ -293,6 +293,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 for(const error of errors) {const explanation=element('small',error);explanation.className='bo-balise-error';classement.append(explanation);}
             }
             if(definition) {
+                if(!definition.id_template_id)classement.append(badge('Globale','is-success'));
                 const type={TEXT:'Texte',TEXTAREA:'Texte multiligne',INTEGER:'Entier',DECIMAL:'Décimal',DATE:'Date',BOOLEAN:'Oui / Non',LIST:'Liste répétable',SELECT:'Liste simple',MULTISELECT:'Choix multiples'}[definition.type] || definition.type;
                 classement.append(element('small',`${type}${definition.actif ? '' : ' · Inactive'}`));
                 const configure=element('a','→ Configurer cette balise');configure.href=`#documents/balises/${definition.id}?template=${selection.id}`;configure.className='bo-balise-configurer';classement.append(configure);
@@ -325,6 +326,40 @@ document.addEventListener('DOMContentLoaded', () => {
                 configure.className='bo-balise-configurer';classement.append(configure);
             }
             body.append(ligne);
+        }
+        if(!sdt && data.analyse_complete) {
+            const detected=new Set(data.balises.map(item=>item.code));
+            const absent=Object.values(optionsEdition?.balises_catalogue || {}).filter(item=>String(item.id_template_id)===String(selection.id) && !detected.has(item.code));
+            for(const definition of absent) {
+                const row=element('tr','');row.className='bo-balise-absente';
+                const details=element('td','');details.append(badge('Absente du Word','is-warning'),element('small',definition.libelle));
+                const configure=element('a','→ Configurer cette balise');configure.href=`#documents/balises/${definition.id}?template=${selection.id}`;configure.className='bo-balise-configurer';details.append(configure);
+                const remove=element('button','Supprimer la balise');remove.type='button';remove.className='bo-balise-delete';
+                remove.addEventListener('click',async()=>{
+                    if(!confirm(`Supprimer la définition de « ${definition.code} », absente du Word lors de la dernière analyse ?`))return;
+                    const template=selection;remove.disabled=true;
+                    const payload=new FormData();payload.set('template_absent',template.id);
+                    try {
+                        const response=await fetch(`/back-office/documents/balises/${definition.id}/supprimer/`,{method:'POST',credentials:'same-origin',headers:{'X-CSRFToken':edition.querySelector('[name=csrfmiddlewaretoken]').value},body:payload});
+                        const result=await response.json();if(!response.ok)throw Error(result.erreur || 'Suppression impossible.');
+                        for(const [key,item] of Object.entries(optionsEdition.balises_catalogue))if(item.id===definition.id)delete optionsEdition.balises_catalogue[key];
+                        if(selection?.id===template.id)afficherRapport(selection.rapport);
+                        signaler('Définition supprimée.');
+                    }catch(error){signaler(error.message,true);remove.disabled=false;}
+                });
+                details.append(remove);row.append(element('td',definition.code),details);body.append(row);
+            }
+        }
+        for(const row of body.children) {
+            const details=row.lastElementChild;
+            const badges=element('div',''),information=element('div',''),actions=element('div','');
+            badges.className='bo-balise-card-badges';information.className='bo-balise-card-information';actions.className='bo-balise-card-actions';
+            for(const item of [...details.children]) {
+                if(item.classList.contains('bo-documents-badge'))badges.append(item);
+                else if(item.matches('a,button,.bo-document-required'))actions.append(item);
+                else information.append(item);
+            }
+            details.replaceChildren(badges,information,actions);
         }
         table.append(body);
         balisesTable.append(table);

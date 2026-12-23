@@ -46,15 +46,16 @@ class MultiChoiceWidget(forms.CheckboxSelectMultiple):
 
 class BaliseConfigurationForm(forms.ModelForm):
     choix = forms.CharField(required=False, widget=forms.Textarea, label='Choix proposés')
+    separateur = forms.CharField(required=False, strip=False, max_length=50, label='Séparateur')
 
     def clean_choix(self):
-        if self.cleaned_data.get('type') != Balise.Type.MULTISELECT:
+        if self.cleaned_data.get('type') not in (Balise.Type.SELECT, Balise.Type.MULTISELECT):
             return []
         return [line.strip() for line in (self.cleaned_data.get('choix') or '').splitlines() if line.strip()]
 
     class Meta:
         model = Balise
-        fields = ("code", "libelle", "source", "id_template", "source_propriete", "type", "choix", "libelle_element", "help_text", "actif")
+        fields = ("code", "libelle", "source", "id_template", "source_propriete", "type", "choix", "separateur", "autoriser_autre", "libelle_element", "valeur_defaut", "help_text", "actif")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -62,8 +63,7 @@ class BaliseConfigurationForm(forms.ModelForm):
         self.fields['source'].required = True
         self.fields['source_propriete'] = forms.ChoiceField(required=False, choices=[('', 'Choisir une information')]
             + grouped_property_choices())
-        self.fields['type'].choices = [(value, label) for value, label in Balise.Type.choices
-                                      if value != Balise.Type.SELECT]
+        self.fields['type'].choices = list(Balise.Type.choices)
         if self.instance.pk:
             self.fields['code'].disabled = True
             self.initial['choix']='\n'.join(self.instance.choix or [])
@@ -71,6 +71,8 @@ class BaliseConfigurationForm(forms.ModelForm):
     def clean(self):
         data = super().clean()
         source = data.get('source')
+        if self.is_bound and 'separateur' not in self.data:
+            data['separateur'] = self.instance.separateur
         self.instance.mode = Balise.Mode.A_RENSEIGNER if source == Balise.Source.MANUELLE else Balise.Mode.CONNUE
         if source == Balise.Source.AGIDA:
             data['id_template'] = None
@@ -100,6 +102,10 @@ class DynamicDocumentForm(forms.Form):
                 raise ValueError("Balise dupliquée dans le formulaire.")
             self.balise_map[name] = balise
             self.fields[name] = self.build_field(balise)
+            if not self.is_bound and balise.mode == Balise.Mode.A_RENSEIGNER and name not in self.initial and getattr(balise, 'valeur_defaut', None) is not None:
+                from copy import deepcopy
+                default = deepcopy(balise.valeur_defaut)
+                self.initial[name] = ('true' if default else 'false') if balise.type == Balise.Type.BOOLEAN else default
             self.fields[name].balise_code = balise.code
             self.fields[name].widget.attrs.update({'data-balise-code': balise.code, 'data-balise-type': balise.type})
             if balise.mode == Balise.Mode.CONNUE:
@@ -118,8 +124,16 @@ class DynamicDocumentForm(forms.Form):
         options = dict(label=balise.libelle or balise.code,
                        required=balise.required,
                        help_text='' if (balise.source_propriete or balise.code) == 'dossier.numero' else balise.help_text)
+        if balise.type in (Balise.Type.SELECT, Balise.Type.MULTISELECT) and getattr(balise, 'autoriser_autre', False):
+            from .other_choice import OtherChoiceField
+            choices = [(c,c) for c in balise.choix]
+            if balise.type == Balise.Type.SELECT:
+                choices.insert(0, ('', 'Choisir une valeur'))
+            return OtherChoiceField(choices=choices, multiple=balise.type == Balise.Type.MULTISELECT, **options)
         if balise.type == Balise.Type.TEXT:
             return forms.CharField(**options)
+        if balise.type == Balise.Type.SELECT:
+            return forms.ChoiceField(choices=[('', 'Choisir une valeur')] + [(c,c) for c in balise.choix], **options)
         if balise.type == Balise.Type.MULTISELECT:
             return forms.MultipleChoiceField(choices=[(c,c) for c in balise.choix],
                 widget=MultiChoiceWidget, **options)

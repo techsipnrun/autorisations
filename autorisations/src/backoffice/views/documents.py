@@ -162,7 +162,7 @@ def catalogue_balises():
     definitions = {}
     for row in Balise.objects.values('id', 'code', 'source', 'mode', 'type', 'actif', 'id_template_id'):
         template_id = row.get('id_template_id')
-        if row['source'] != 'AGIDA' and not template_id:
+        if row['source'] not in ('AGIDA','MANUELLE') and not template_id:
             continue
         definitions[f"{template_id or '*'}:{row['code']}"] = {**row, 'templates': []}
     for row in TemplateBalise.objects.values('code', 'id_template_id', 'id_template__nom').order_by('id_template__nom', 'id_template_id'):

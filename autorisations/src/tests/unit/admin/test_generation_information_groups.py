@@ -5,6 +5,21 @@ from document_generation.templatetags.generation_fields import information_group
 
 
 class InformationGroupsTests(SimpleTestCase):
+    def test_required_errors_hidden_but_validation_and_format_errors_preserved(self):
+        from django import forms
+        from django.template.loader import render_to_string
+        class Example(forms.Form):
+            value = forms.IntegerField(required=True)
+        missing = Example({'value': ''})
+        self.assertFalse(missing.is_valid())
+        html = render_to_string('document_generation/information_field.html', {'field': missing['value']})
+        self.assertNotIn('errorlist', html)
+        self.assertIn('data-field-status', html)
+        invalid = Example({'value': 'abc'})
+        self.assertFalse(invalid.is_valid())
+        html = render_to_string('document_generation/information_field.html', {'field': invalid['value']})
+        self.assertIn('errorlist', html)
+
     def test_sources_and_missing_known_values_stay_in_their_group(self):
         agida = Balise(id=1, code='numero', source='AGIDA', mode='CONNUE', type='TEXT')
         formulaire = Balise(id=2, code='commune', source='FORMULAIRE', mode='CONNUE', type='TEXT')

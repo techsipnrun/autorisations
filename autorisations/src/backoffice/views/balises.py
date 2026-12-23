@@ -29,6 +29,7 @@ def codes_utilises(template):
 def serialiser(balise):
     return {**{name: getattr(balise, name) for name in BaliseConfigurationForm.Meta.fields if name != 'id_template'},
             'id_template': balise.id_template_id,
+            'valeurs_defaut_templates': {str(row.id_template_id):row.valeur_defaut for row in balise.templatebalise_set.all() if row.valeur_defaut is not None},
             'template_nom': balise.id_template.nom if balise.id_template_id else '',
             'id': balise.pk, 'mode': balise.mode,
             'source': Balise.Source.FORMULAIRE if balise.source==Balise.Source.CALCULEE else balise.source or (Balise.Source.MANUELLE if balise.mode == Balise.Mode.A_RENSEIGNER else Balise.Source.AGIDA),
@@ -48,7 +49,7 @@ def erreur_schema():
 def catalogue(request):
     verifier_acces(request)
     try:
-        rows = Balise.objects.prefetch_related('id_template', 'sources_champs__id_champ', 'sources_champs__id_demarche')
+        rows = Balise.objects.prefetch_related('id_template', 'templatebalise_set', 'sources_champs__id_champ', 'sources_champs__id_demarche')
         templates = DocumentTemplate.objects.prefetch_related('demarches', 'balises_detectees').order_by('nom')
         return JsonResponse({'balises': [serialiser(row) for row in rows],
             'templates': [{'id': template.pk, 'nom': template.nom,
@@ -56,7 +57,7 @@ def catalogue(request):
                            'balise_codes': codes_utilises(template)}
                           for template in templates],
             'proprietes': [{'code': code, 'nom': PROPERTY_LABELS.get(code, code), 'description': PROPERTY_DESCRIPTIONS.get(code, ''), 'categorie': PROPERTY_CATEGORIES[code]} for code in AVAILABLE_PROPERTIES],
-            'types': [{'code': code, 'nom': label} for code, label in Balise.Type.choices if code != 'SELECT'],
+            'types': [{'code': code, 'nom': label} for code, label in Balise.Type.choices],
             'demarches': [{'id': row.pk, 'nom': row.type} for row in Demarche.objects.exclude(type__isnull=True).exclude(type='').order_by('type', 'numero')]})
     except (ProgrammingError, OperationalError):
         return erreur_schema()
@@ -80,6 +81,14 @@ def supprimer(request, balise_id):
     try:
         with transaction.atomic():
             balise = get_object_or_404(Balise.objects.select_for_update(), pk=balise_id)
+            absent_template = request.POST.get('template_absent')
+            if absent_template:
+                template = get_object_or_404(DocumentTemplate.objects.select_for_update(), pk=absent_template)
+                report = template.rapport_validation or {}
+                if balise.id_template_id != template.pk:
+                    return JsonResponse({'erreur':'Seule une définition propre à ce template peut être supprimée ici.'},status=409)
+                if not report.get('analyse_complete') or any(row.get('code') == balise.code for row in report.get('balises', [])):
+                    return JsonResponse({'erreur':'Relisez le Word avant de supprimer cette définition : son absence doit être confirmée par une analyse complète.'},status=409)
             usages = TemplateBalise.objects.filter(code=balise.code)
             if balise.id_template_id:
                 usages = usages.filter(id_template_id=balise.id_template_id)
@@ -115,8 +124,16 @@ def valider_sources(raw, source, value_type=None):
         return []
     if not pairs:
         raise ValidationError('Ajoutez au moins une démarche et son champ de formulaire.')
-    if len({demarche for demarche, _ in pairs}) != len(pairs):
-        raise ValidationError('Une seule source est autorisée par démarche.')
+    if len(set(pairs)) != len(pairs):
+        raise ValidationError('Un même champ ne peut pas être utilisé deux fois pour une démarche.')
+    blocks = {}
+    for (demarche, _), row in zip(pairs, rows):
+        block = row.get('bloc', str(demarche))
+        if not isinstance(block, (str, int)):
+            raise ValidationError('Bloc de démarche invalide.')
+        if demarche in blocks and blocks[demarche] != block:
+            raise ValidationError('Une démarche ne peut avoir qu’un seul bloc. Ajoutez ses champs dans ce bloc.')
+        blocks[demarche] = block
     fields = Champ.objects.filter(pk__in=[champ for _, champ in pairs]).in_bulk()
     for (demarche, champ), raw_row in zip(pairs, rows):
         if champ not in fields or fields[champ].id_demarche_id != demarche:
@@ -155,21 +172,46 @@ def enregistrer(request, balise_id=None):
     try:
         with transaction.atomic():
             instance = get_object_or_404(Balise.objects.select_for_update(), pk=balise_id) if balise_id else Balise()
+            previous_template_id = instance.id_template_id
+            previous_default = instance.valeur_defaut
             form = BaliseConfigurationForm(request.POST, instance=instance)
             if not form.is_valid():
-                return JsonResponse({'erreur': 'Vérifiez les champs de la balise.', 'fields': form.errors.get_json_data()}, status=400)
+                conflicts = []
+                if any(error.code == 'scope_conflict' for error in form.errors.as_data().get('code', [])):
+                    conflicts = [{'id':row.pk, 'code':row.code, 'libelle':row.libelle,
+                        'template_id':row.id_template_id, 'template_nom':row.id_template.nom if row.id_template_id else '',
+                        'source':row.source} for row in form.instance.conflits_code().select_related('id_template').order_by('id_template_id','pk')]
+                return JsonResponse({'erreur': 'Vérifiez les champs de la balise.', 'fields': form.errors.get_json_data(),
+                    'conflits_balises':conflicts}, status=400)
             pairs = valider_sources(request.POST.get('sources', '[]'), form.cleaned_data['source'], form.cleaned_data['type'])
             template = form.cleaned_data.get('id_template')
             if form.cleaned_data['source'] in (Balise.Source.FORMULAIRE, Balise.Source.CALCULEE) and template:
                 allowed = set(template.demarches.values_list('pk', flat=True))
                 if allowed and any(demarche not in allowed for demarche, _ in pairs):
                     raise ValidationError('Choisissez uniquement les démarches associées au template sélectionné.')
-            balise = form.save()
+            balise = form.save(commit=False)
+            if balise.source == 'MANUELLE' and balise.id_template_id is None:
+                default = balise.valeur_defaut
+                context_id = request.POST.get('template_context')
+                if default is not None and not context_id:
+                    raise ValidationError('Configurez la valeur par défaut depuis le template concerné.')
+                if context_id:
+                    context = get_object_or_404(DocumentTemplate, pk=context_id)
+                    codes = codes_utilises(context)
+                    if balise.code not in codes:
+                        raise ValidationError('Cette balise n’est pas détectée dans le template concerné.')
+                    TemplateBalise.objects.update_or_create(id_template=context,code=balise.code,
+                        defaults={'valeur_defaut':default},create_defaults={'valeur_defaut':default,'required':True})
+                if previous_template_id and previous_default is not None and str(previous_template_id) != str(context_id):
+                    TemplateBalise.objects.update_or_create(id_template_id=previous_template_id,code=balise.code,
+                        defaults={'valeur_defaut':previous_default},create_defaults={'valeur_defaut':previous_default,'required':True})
+                balise.valeur_defaut = None
+            balise.save()
             BaliseSourceChamp.objects.filter(id_balise=balise).delete()
             raw_sources = json.loads(request.POST.get('sources', '[]'))
             conversions = {(int(raw['id_demarche']),int(raw['id_champ'])):raw.get('conversion_booleenne') or {} for raw in raw_sources}
-            BaliseSourceChamp.objects.bulk_create([BaliseSourceChamp(id_balise=balise, id_demarche_id=d, id_champ_id=c,
-                conversion_booleenne=conversions.get((d,c),{}), id_champ_secondaire_id=next((raw.get('id_champ_secondaire') for raw in raw_sources if int(raw['id_demarche'])==d and int(raw['id_champ'])==c),None) if balise.source==Balise.Source.CALCULEE or conversions.get((d,c),{}).get('condition')=='compare' else None) for d,c in pairs])
+            BaliseSourceChamp.objects.bulk_create([BaliseSourceChamp(id_balise=balise, id_demarche_id=d, id_champ_id=c, priorite=position,
+                conversion_booleenne=conversions.get((d,c),{}), id_champ_secondaire_id=next((raw.get('id_champ_secondaire') for raw in raw_sources if int(raw['id_demarche'])==d and int(raw['id_champ'])==c),None) if balise.source==Balise.Source.CALCULEE or conversions.get((d,c),{}).get('condition')=='compare' else None) for position,(d,c) in enumerate(pairs)])
             impacted = TemplateBalise.objects.filter(code=balise.code)
             if balise.source != Balise.Source.AGIDA:
                 impacted = impacted.filter(id_template_id=balise.id_template_id)

@@ -120,14 +120,21 @@ class GenerationContextValidator:
                     demander(balise, "saisie_requise")
                     continue
                 value = [] if balise.type == Balise.Type.LIST else ABSENT
+            if balise.type == Balise.Type.SELECT and value is not ABSENT and value not in (None, ''):
+                if not isinstance(value, str) or (value not in getattr(balise, 'choix', []) and not (getattr(balise, 'autoriser_autre', False) and value.strip() and len(value) <= 200)):
+                    erreur(code, 'Sélectionnez un des choix proposés pour cette balise.')
+                    continue
             if balise.type == Balise.Type.MULTISELECT:
                 choices = getattr(balise, 'choix', [])
                 if value is ABSENT or value is None:
                     value = []
-                if not isinstance(value, (list, tuple)) or any(not isinstance(v,str) or v not in choices for v in value):
+                allow_other = getattr(balise, 'autoriser_autre', False)
+                if not isinstance(value, (list, tuple)) or any(not isinstance(v,str) or (v not in choices and not (allow_other and v.strip() and len(v) <= 200)) for v in value) or len({v for v in value if v not in choices}) > (1 if allow_other else 0):
                     erreur(code, 'Sélectionnez uniquement les choix proposés pour cette balise.')
                     continue
-                value = ', '.join(choice for choice in choices if choice in value)
+                ordered = [choice for choice in choices if choice in value]
+                ordered.extend(dict.fromkeys(v for v in value if v not in choices))
+                value = getattr(balise, 'separateur', ', ').join(ordered)
             if isinstance(value, str):
                 value = value.strip()
             try:

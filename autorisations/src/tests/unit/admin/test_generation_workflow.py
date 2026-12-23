@@ -86,8 +86,8 @@ class DynamicDocumentFormTests(SimpleTestCase):
         self.assertFalse(DynamicDocumentForm({"balise_42": ""}, balises=[definition]).is_valid())
 
     def test_type_non_supporte_refuse_explicitement(self):
-        with self.assertRaisesRegex(ValueError, "SELECT"):
-            DynamicDocumentForm(balises=[balise(type="SELECT")])
+        with self.assertRaisesRegex(ValueError, "UNKNOWN"):
+            DynamicDocumentForm(balises=[balise(type="UNKNOWN")])
 
     def test_champ_injecte_hors_formulaire_ignore(self):
         form = DynamicDocumentForm({"balise_42": "3", "dossier.numero": "999", "balise_1": "999"}, balises=[balise()])

@@ -11,7 +11,7 @@ def normalize(value):
 def validate(rule):
     if not isinstance(rule, dict) or set(rule) - {'condition', 'texte'}:
         raise ValueError('Règle de conversion Oui/Non invalide.')
-    if rule.get('condition') not in ('contains', 'equals', 'nonempty'):
+    if rule.get('condition') not in ('contains', 'not_contains', 'equals', 'not_equals', 'nonempty'):
         raise ValueError('Choisissez une condition de conversion Oui/Non.')
     if rule['condition'] != 'nonempty' and (not isinstance(rule.get('texte'), str)
             or len(rule['texte']) > 500 or not normalize(rule['texte'])):
@@ -25,4 +25,8 @@ def convert(value, rule):
     if rule['condition'] == 'nonempty':
         return True
     actual, expected = normalize(value), normalize(rule['texte'])
+    if rule['condition'] == 'not_equals':
+        return actual != expected
+    if rule['condition'] == 'not_contains':
+        return not any(word in actual for word in expected.split())
     return all(word in actual for word in expected.split()) if rule['condition'] == 'contains' else actual == expected

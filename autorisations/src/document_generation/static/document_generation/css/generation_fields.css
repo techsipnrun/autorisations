@@ -137,6 +137,8 @@
 .generation-history :is(button,a,select):focus-visible { outline:2px solid #006131; outline-offset:2px; }
 .document-number-controls { padding:1rem 0; border-bottom:1px solid #dce5df; }
 #generation-form button[value="generate_file"] { margin-top:1rem; }
+#generation-form [data-generation-submit-help] {display:inline-block;max-width:100%;cursor:default;}
+#generation-form [data-generation-submit-help] > button:disabled {pointer-events:none;}
 .document-number-value { display:inline-block; margin:.5rem 0; padding:.3rem .6rem; border-radius:5px; background:#edf5ef; color:#356247; }
 .number-actions { display:flex; flex-wrap:wrap; gap:.5rem; }
 #generation-form .number-actions button { font-size:.85rem; background:#edf5ef; color:#356247; border:1px solid #b5c4bc; }
@@ -287,6 +289,20 @@
 #generation-form [data-information-field] > label { justify-self:start; }
 #generation-form [data-information-field] > .information-control { width:auto; max-width:100%; }
 #generation-form [data-information-field] > :is(.information-help,.errorlist) { grid-column:1 / -1; }
+/* Les champs manuels suivent leur libellé, sans colonne réservée superflue. */
+#generation-form .manual-fields > [data-information-field] {
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:flex-start;
+    column-gap:.5rem;
+}
+#generation-form .manual-fields > [data-information-field] > label {flex:0 1 auto;}
+#generation-form .manual-fields > [data-information-field] > .information-control {
+    flex:0 1 auto;
+    width:fit-content;
+}
+#generation-form .manual-fields .information-control > select,
+#generation-form .manual-fields .generation-multiselect {width:fit-content;max-width:100%;}
 @container (max-width:27rem) {
     #generation-form .information-value { flex-direction:column; align-items:stretch; }
     #generation-form .information-control { width:100%; }
@@ -307,3 +323,6 @@
 .generation-multiselect-options label:hover { background:#f0f5f1; }
 .generation-multiselect-options label:has(input:checked) { background:#e9f2eb; color:#234a30; }
 #generation-form .generation-multiselect-options input[type="checkbox"] { width:1rem!important; height:1rem; margin:0; padding:0; flex:none; accent-color:#466a50; }
+[data-other-choice-editor] {display:grid;gap:.4rem;margin-top:.65rem;font-size:.85rem;}
+[data-other-choice-editor][hidden] {display:none!important;}
+[data-other-choice-text] {width:22rem;max-width:100%;box-sizing:border-box;}

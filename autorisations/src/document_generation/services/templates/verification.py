@@ -35,7 +35,8 @@ class TemplateVerificationService:
                     defaults = {'id_balise_id': catalogue.get(code)}
                     if code == 'document.numero':
                         defaults['required'] = True
-                    TemplateBalise.objects.update_or_create(id_template=template, code=code, defaults=defaults)
+                    TemplateBalise.objects.update_or_create(id_template=template, code=code, defaults=defaults,
+                        create_defaults={**defaults, 'required': True})
             # En cas de syntaxe illisible ou analyse partielle, conserver la
             # dernière liste complète et signaler qu'elle n'a pas été actualisée.
             template.rapport_validation = report.as_dict()

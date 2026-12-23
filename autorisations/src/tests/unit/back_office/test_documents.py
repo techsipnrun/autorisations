@@ -77,6 +77,8 @@ class TemplateVerificationTests(SimpleTestCase):
         self.assertEqual(create.call_count, 2)
         self.assertEqual(create.call_args_list[0].kwargs['defaults'], {'id_balise_id': 7})
         self.assertNotIn('required', create.call_args_list[0].kwargs['defaults'])
+        self.assertTrue(create.call_args_list[0].kwargs['create_defaults']['required'])
+        self.assertTrue(create.call_args_list[1].kwargs['create_defaults']['required'])
         self.assertEqual(create.call_args_list[1].kwargs['defaults'], {'id_balise_id': None})
         self.assertFalse(template.rapport_validation["valide"])
         self.assertEqual(template.rapport_validation["compteurs"]["INCONNUE"], 1)

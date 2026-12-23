@@ -10,6 +10,41 @@ from autorisations.models.models_generation import (
 
 
 class GenerationCatalogueTests(SimpleTestCase):
+    def test_manual_definition_can_be_global(self):
+        from unittest.mock import patch
+        b=Balise(code='projet.commune',libelle='Commune',source='MANUELLE',mode='A_RENSEIGNER',type='TEXT')
+        with patch.object(Balise.objects,'filter') as rows:
+            rows.return_value.exclude.return_value.exists.return_value=False
+            b.clean()
+        self.assertIsNone(b.id_template_id)
+        self.assertIn('MANUELLE',str(Balise.perimetre(DocumentTemplate(id=4))))
+
+    def test_instructing_team_email_property(self):
+        from document_generation.services.sources.catalogue_sources import AGIDA_PROPERTIES
+        resolve = AGIDA_PROPERTIES['dossier.service_email'].resolve
+        for group, expected in [
+            (None, None),
+            (SimpleNamespace(id_equipe=None), None),
+            (SimpleNamespace(id_equipe=SimpleNamespace(email=None)), None),
+            (SimpleNamespace(id_equipe=SimpleNamespace(email='  ')), None),
+            (SimpleNamespace(id_equipe=SimpleNamespace(email=' gestion-s@reunion-parcnational.fr ')), 'gestion-s@reunion-parcnational.fr'),
+        ]:
+            with self.subTest(group=group):
+                source = SimpleNamespace(dossier=SimpleNamespace(id_groupeinstructeur=group))
+                self.assertEqual(resolve(source), expected)
+        self.assertTrue(AGIDA_PROPERTIES['dossier.service_email'].tag_compatible)
+
+    def test_month_properties_and_year_rollover(self):
+        from datetime import date
+        from unittest.mock import patch
+        from document_generation.services.sources.catalogue_sources import AGIDA_PROPERTIES, grouped_property_choices
+        categories=[category for category, _ in grouped_property_choices()]
+        self.assertEqual(categories[categories.index('Année')+1], 'Mois')
+        with patch('django.utils.timezone.localdate',return_value=date(2026,12,22)):
+            self.assertEqual([AGIDA_PROPERTIES[f'mois.n_plus_{n}'].resolve(None) for n in range(3)],['décembre','janvier','février'])
+        with patch('django.utils.timezone.localdate',return_value=date(2026,1,1)):
+            self.assertEqual(AGIDA_PROPERTIES['mois.n_plus_0'].resolve(None),'janvier')
+
     def test_template_sans_code_mais_balise_garde_son_code(self):
         self.assertNotIn('code', {field.name for field in DocumentTemplate._meta.fields})
         self.assertIn('code', {field.name for field in Balise._meta.fields})

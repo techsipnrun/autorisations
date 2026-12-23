@@ -4,6 +4,23 @@
     const get=name=>block.querySelector(`[data-preparation-${name}]`);
     const nature=get('nature'),dialog=get('dialog'),choice=get('choice');
     let data={natures:[],preparation:null},busy=false,key=crypto.randomUUID();
+    let recoverCheck=0;
+    const emptyRecovery='Aucun numéro disponible pour cette nature dans ce dossier ou ses dossiers liés.';
+    async function updateRecovery() {
+        const version=++recoverCheck,selected=nature.value,button=get('recover');
+        button.disabled=true;button.title=selected?'Vérification des numéros disponibles…':'Sélectionnez une nature.';
+        if(!selected || data.preparation)return;
+        try {
+            const response=await fetch(block.dataset.url+'?nature='+encodeURIComponent(selected),{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(20000)});
+            const result=await response.json();
+            if(version!==recoverCheck)return;
+            if(!response.ok)throw new Error(result.error || 'Vérification des numéros indisponible.');
+            button.disabled=!result.choices.length;
+            button.title=button.disabled?emptyRecovery:'';
+        } catch(error) {
+            if(version===recoverCheck){button.disabled=true;button.title='Vérification des numéros indisponible. Sélectionnez à nouveau la nature pour réessayer.';}
+        }
+    }
     const originals=new WeakMap();
     const help=block.querySelector('.manual-act-info'),bubble=help?.querySelector('[role=tooltip]');
     function positionHelp() {
@@ -94,6 +111,7 @@
         document.dispatchEvent(new CustomEvent('manual-act-preparation-updated',{detail:Boolean(data.preparation)}));
     }
     function updateNature() {
+        updateRecovery();
         const item=data.natures.find(item=>String(item.id)===nature.value);
         get('options').hidden=!item?.can_generate;
         get('number-options').hidden=!item || Boolean(item.can_generate);
@@ -144,7 +162,9 @@
         }
     };
     get('recover').onclick=async()=>{
+        if(get('recover').disabled)return;
         const result=await api(null,'?nature='+encodeURIComponent(nature.value),true);if(!result) return;
+        if(!result.choices.length){get('recover').disabled=true;get('recover').title=emptyRecovery;return;}
         choice.replaceChildren(new Option('Sélectionner un numéro',''));
         result.choices.forEach(item=>choice.add(new Option(`${item.display} (Dossier ${item.dossier})`,item.key)));
         get('description').textContent=`Seuls les numéros des actes et projets d’acte de nature « ${data.natures.find(item=>String(item.id)===nature.value)?.label} » existants pour ce dossier ou ses dossiers liés sont proposés ici.`;

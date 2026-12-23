@@ -12,6 +12,36 @@ from autorisations.models.models_generation import Balise
 
 @override_settings(ENVIRONMENT='dev')
 class BackofficeBalisesTests(SimpleTestCase):
+    def test_absent_definition_delete_rejects_global_or_still_detected(self):
+        for owner,codes,complete in [(None,[],True),(7,['projet.commune'],True),(7,[],False)]:
+            definition=Balise(id=11,code='projet.commune',source='MANUELLE',id_template_id=owner)
+            template=SimpleNamespace(pk=7,rapport_validation={'analyse_complete':complete,'balises':[{'code':code} for code in codes]})
+            request=self.request(post=True);request.POST=request.POST.copy();request.POST['template_absent']='7'
+            with self.subTest(owner=owner,codes=codes,complete=complete),patch('backoffice.views.balises.transaction.atomic',return_value=nullcontext()),patch(
+                'backoffice.views.balises.get_object_or_404',side_effect=[definition,template]),patch(
+                'backoffice.views.balises.Balise.objects.select_for_update'),patch(
+                'backoffice.views.balises.DocumentTemplate.objects.select_for_update'),patch.object(definition,'delete') as delete:
+                response=balises.supprimer(request,11)
+            self.assertEqual(response.status_code,409)
+            delete.assert_not_called()
+
+    def test_code_conflict_returns_precise_balise_and_template_references(self):
+        conflict=SimpleNamespace(pk=17,code='projet.commune',libelle='Commune',source='MANUELLE',
+            id_template_id=9,id_template=SimpleNamespace(nom='Arrêté de test'))
+        with patch('backoffice.views.balises.transaction.atomic',return_value=nullcontext()), patch(
+            'backoffice.views.balises.BaliseConfigurationForm') as form:
+            form.return_value.is_valid.return_value=False
+            form.return_value.errors.as_data.return_value={'code':[ValidationError('Conflit',code='scope_conflict')]}
+            form.return_value.errors.get_json_data.return_value={'code':[{'message':'Conflit','code':'scope_conflict'}]}
+            form.return_value.instance.conflits_code.return_value.select_related.return_value.order_by.return_value=[conflict]
+            response=balises.enregistrer(self.request(post=True))
+        self.assertEqual(response.status_code,400)
+        result=json.loads(response.content)['conflits_balises']
+        self.assertEqual(result[0]['id'],17)
+        self.assertEqual(result[0]['template_id'],9)
+        self.assertEqual(result[0]['template_nom'],'Arrêté de test')
+        form.return_value.save.assert_not_called()
+
     def test_usages_incluent_balises_du_rapport_partiel(self):
         template=SimpleNamespace(balises_detectees=MagicMock(),rapport_validation={
             'analyse_complete':False,'balises':[{'code':'dossier.petitionnaire'},{'code':'dossier.numero'}]})
@@ -78,7 +108,7 @@ class BackofficeBalisesTests(SimpleTestCase):
             with self.assertRaises(ValidationError):
                 balises.valider_sources('[{"id_demarche":15,"id_champ":42}]','FORMULAIRE')
         for value in ('[]','{}','[{"id_demarche":14,"id_champ":true}]',
-                      '[{"id_demarche":14,"id_champ":42},{"id_demarche":14,"id_champ":43}]'):
+                      '[{"id_demarche":14,"id_champ":42},{"id_demarche":14,"id_champ":42}]'):
             with self.subTest(value=value), self.assertRaises(ValidationError):
                 balises.valider_sources(value,'FORMULAIRE')
 
@@ -116,7 +146,7 @@ class BackofficeBalisesTests(SimpleTestCase):
             'backoffice.views.balises.BaliseSourceChamp.objects.filter'),patch('backoffice.views.balises.BaliseSourceChamp.objects.bulk_create') as create,patch(
             'backoffice.views.balises.TemplateBalise.objects.filter') as used,patch('backoffice.views.balises.DocumentTemplate.objects.filter') as templates,patch(
             'document_generation.services.verification.TemplateVerificationService.verify') as verify,patch('backoffice.views.balises.Balise.objects.prefetch_related'),patch(
-            'backoffice.views.balises.serialiser',return_value={'id':42}):
+            'backoffice.views.balises.serialiser',return_value={'id':42}),patch.object(definition,'save'):
             form.return_value.is_valid.return_value=True
             form.return_value.cleaned_data={'source':'FORMULAIRE','type':'TEXT'}
             form.return_value.save.return_value=definition

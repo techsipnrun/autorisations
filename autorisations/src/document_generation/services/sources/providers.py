@@ -207,6 +207,15 @@ def annee_provider(decalage):
     return lambda source: source.annee_courante + decalage
 
 
+def mois_provider(decalage):
+    def resolve(source):
+        from django.utils import timezone
+        months = ('janvier', 'février', 'mars', 'avril', 'mai', 'juin',
+                  'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre')
+        return months[(timezone.localdate().month - 1 + decalage) % 12]
+    return resolve
+
+
 def date_preinstruction(source):
     return min((date for action, date in source.historique_dates
                 if action == 'Passage en pré-instruction' and date is not None), default=None)
@@ -284,6 +293,12 @@ def dossier_service_raccourci(source):
     groupe = source.dossier.id_groupeinstructeur
     equipe = groupe.id_equipe if groupe else None
     return texte_normalise(equipe.raccourci_nom) if equipe else None
+
+
+def dossier_service_email(source):
+    groupe = source.dossier.id_groupeinstructeur
+    equipe = groupe.id_equipe if groupe else None
+    return texte_normalise(equipe.email) if equipe else None
 
 
 

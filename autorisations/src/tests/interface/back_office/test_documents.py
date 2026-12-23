@@ -54,7 +54,7 @@ class DocumentsInterfaceTests(SimpleTestCase):
                     nom_fichier:options.body.get('nom_fichier'),configuration_complete:true,configuration_errors:{},demarches:[],demarche_ids:[]}}),
                     {status:201,headers:{'Content-Type':'application/json'}});
             }
-            if(url.includes('/options/')) return new Response(JSON.stringify({filename_date:{year:'2026',day:'04-11-26'},nas_root:'//serveur/dev/',balises_catalogue:{'*:dossier.numero':{id:7,source:'AGIDA',type:'INTEGER',required:true,actif:true,templates:[{id:1,nom:'Projet d’arrêté'},{id:2,nom:'Modèle démarche test'}]}},natures:[{id:3,nom:'Arrêté directeur'}],demarches:[{id:1,nom:'Démarche test'}]}),{headers:{'Content-Type':'application/json'}});
+            if(url.includes('/options/')) return new Response(JSON.stringify({filename_date:{year:'2026',day:'04-11-26'},nas_root:'//serveur/dev/',balises_catalogue:{'1:ancien.champ':{id:88,code:'ancien.champ',libelle:'Ancien champ',source:'MANUELLE',id_template_id:1,type:'TEXT',actif:true},'*:dossier.numero':{id:7,source:'AGIDA',type:'INTEGER',required:true,actif:true,templates:[{id:1,nom:'Projet d’arrêté'},{id:2,nom:'Modèle démarche test'}]}},natures:[{id:3,nom:'Arrêté directeur'}],demarches:[{id:1,nom:'Démarche test'}]}),{headers:{'Content-Type':'application/json'}});
             if(url==='/enregistrer/') {
                 template.nom=options.body.get('nom');template.chemin_relatif=options.body.get('chemin_relatif');
                 template.destination_relative=options.body.get('destination_relative');template.nom_fichier=options.body.get('nom_fichier');
@@ -176,9 +176,13 @@ class DocumentsInterfaceTests(SimpleTestCase):
                 if(JSON.stringify(columns)!==JSON.stringify(['Balise','Classement'])) throw new Error('Colonnes du rapport incorrectes');
                 if(!document.querySelector('.bo-documents-table tbody').textContent.includes('CONNUE - AGIDA')) throw new Error('Source AGIDA absente du classement');
                 const balises=document.querySelector('[data-document-balises]');
+                const absent=document.querySelector('.bo-balise-absente');if(!absent || !absent.textContent.includes('ancien.champ') || !absent.querySelector('button') || !absent.querySelector('a').href.includes('/balises/88'))throw Error('Missing stale definition controls');
                 if(!balises.textContent.includes('Obligatoire') || !balises.textContent.includes('AGIDA')) throw new Error('Source ou règles absentes');
                 if(balises.closest('.bo-documents-workspace') || balises.getBoundingClientRect().top<document.querySelector('.bo-documents-workspace').getBoundingClientRect().bottom) throw new Error('Balises pas sous les deux blocs');
                 const rows=[...balises.querySelectorAll('tbody tr')];
+                if(rows.some(row=>row.getBoundingClientRect().width>26*16+2))throw Error('Balise card too wide');
+                if(rows.some(row=>!row.querySelector('.bo-balise-card-badges') || !row.querySelector('.bo-balise-card-actions')))throw Error('Inconsistent balise card structure');
+                if(absent.querySelector('button').parentElement!==absent.querySelector('a').parentElement)throw Error('Absent card actions are scattered');
                 const twoColumns=window.innerWidth>=1200;
                 if((Math.abs(rows[0].getBoundingClientRect().top-rows[1].getBoundingClientRect().top)<2)!==twoColumns) throw new Error('Nombre de colonnes des balises incorrect');
                 const metric=document.querySelector('.bo-documents-metrics .is-success');

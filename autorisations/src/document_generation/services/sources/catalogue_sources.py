@@ -11,9 +11,9 @@ from autorisations.models.models_instruction import DossierChamp
 from document_generation.services.sources.providers import KNOWN_PROVIDERS, dossier_numero, dossier_nom, beneficiaire_prenom_nom, beneficiaire_raison_sociale
 from document_generation.services.sources.providers import (annee_provider, date_instruction, derniere_demande_complements,
                         date_affichee, intermediaire_prenom_nom, intermediaire_raison_sociale)
-from document_generation.services.sources.providers import dossier_demande_complements
+from document_generation.services.sources.providers import dossier_demande_complements, mois_provider
 from document_generation.services.sources.providers import dossier_equipe
-from document_generation.services.sources.providers import dossier_service_raccourci
+from document_generation.services.sources.providers import dossier_service_raccourci, dossier_service_email
 from document_generation.services.sources.providers import date_reponse_cs
 from document_generation.services.sources.providers import dossier_emplacement, noms_instructeurs, derniere_validation, dernier_envoi_cs, reponse_cs
 from document_generation.services.sources.providers import beneficiaire_identite, dossier_nom_parlant, demarche_delai_instruction, dossier_format_decision, demarche_nom_raccourci, dossier_date_limite_instruction
@@ -62,6 +62,18 @@ AGIDA_PROPERTIES = {
         'Année N+5',
         'Année courante dans le fuseau horaire de l’application, augmentée de 5 an(s).',
         'Année', annee_provider(5),
+    ),
+    'mois.n_plus_0': AgidaProperty(
+        'Mois en cours', 'Nom du mois courant en français et en minuscules, dans le fuseau de l’application. Exemple : décembre.',
+        'Mois', mois_provider(0),
+    ),
+    'mois.n_plus_1': AgidaProperty(
+        'Mois N+1', 'Nom du mois suivant en français et en minuscules. Après décembre : janvier.',
+        'Mois', mois_provider(1),
+    ),
+    'mois.n_plus_2': AgidaProperty(
+        'Mois N+2', 'Nom du mois courant augmenté de deux mois, en français et en minuscules.',
+        'Mois', mois_provider(2),
     ),
     'date.reponse_cs': AgidaProperty(
         'Date de la réponse du CS',
@@ -137,6 +149,11 @@ AGIDA_PROPERTIES = {
         'Service ou secteur qui instruit',
         'Nom de l’équipe rattachée au groupe instructeur actuellement affecté au dossier. Vide si ce groupe n’a pas d’équipe. À utiliser avec le type Texte.',
         'Dossier', dossier_equipe,
+    ),
+    'dossier.service_email': AgidaProperty(
+        'Email du service ou secteur qui instruit',
+        'Email de l’équipe rattachée au groupe instructeur actuellement affecté au dossier. Vide sans groupe, sans équipe ou sans email renseigné. À utiliser avec le type Texte.',
+        'Dossier', dossier_service_email,
     ),
     'demarche.nom_raccourci': AgidaProperty(
         'Nom raccourci de la démarche',
@@ -255,6 +272,8 @@ def grouped_property_choices():
 def formulaire_type_error(champ_type, value_type, conversion=None):
     """Vérifier le type déclaré du champ, sans dépendre d'un dossier particulier."""
     import unicodedata
+    if conversion == {'condition':'date_only'}:
+        return '' if value_type == 'DATE' and date_field_type(champ_type) else 'Récupérer uniquement la date exige un champ date/heure et le type Date.'
     if conversion:
         from .boolean_conversion import validate
         if value_type != 'BOOLEAN':
@@ -287,7 +306,7 @@ def source_errors(balise):
         return ['document.numero est une balise système réservée, résolue depuis une réservation BDD.']
     if balise.source_propriete == 'document.numero' and balise.code != 'document.numero':
         return ['Utilisez le code système document.numero pour cette source.']
-    if balise.type == Balise.Type.MULTISELECT:
+    if balise.type in (Balise.Type.SELECT, Balise.Type.MULTISELECT):
         choices = getattr(balise, 'choix', [])
         if balise.source != Balise.Source.MANUELLE or not isinstance(choices, list) or not choices:
             return ['Les choix multiples exigent une saisie instructeur et des choix configurés.']
@@ -388,16 +407,25 @@ def resolve_catalogue_source(balise, source):
         matches = [item for item in balise.sources_champs.all() if item.id_demarche_id == source.dossier.id_demarche_id]
         if not matches:
             return None
-        if len(matches) != 1:
-            raise ValueError(f"Source de formulaire ambiguë pour {balise.code}.")
-        value = DossierChamp.objects.filter(id_dossier=source.dossier, id_champ_id=matches[0].id_champ_id).order_by(
-            '-date_saisie', '-pk').values_list('valeur', flat=True).first()
-        conversion = getattr(matches[0], 'conversion_booleenne', None)
+        matches.sort(key=lambda item:(getattr(item,'priorite',0),getattr(item,'pk',0)))
+        value=None
+        for mapping in matches:
+            value = DossierChamp.objects.filter(id_dossier=source.dossier, id_champ_id=mapping.id_champ_id).order_by(
+                '-date_saisie', '-pk').values_list('valeur', flat=True).first()
+            if value is not None and (not isinstance(value,str) or value.strip()) and value != []:
+                break
+        else:
+            value=None
+        if value is None:return None
+        conversion = getattr(mapping, 'conversion_booleenne', None)
+        if conversion=={'condition':'date_only'}:
+            from .same_day import calendar_day
+            return calendar_day(value)
         if conversion:
             if conversion.get('condition')=='compare':
-                second=DossierChamp.objects.filter(id_dossier=source.dossier,id_champ_id=matches[0].id_champ_secondaire_id).order_by('-date_saisie','-pk').values_list('valeur',flat=True).first()
+                second=DossierChamp.objects.filter(id_dossier=source.dossier,id_champ_id=mapping.id_champ_secondaire_id).order_by('-date_saisie','-pk').values_list('valeur',flat=True).first()
                 from .field_comparison import compare
-                return compare(value,second,conversion,matches[0].id_champ.id_champ_type.type,matches[0].id_champ_secondaire.id_champ_type.type)
+                return compare(value,second,conversion,mapping.id_champ.id_champ_type.type,mapping.id_champ_secondaire.id_champ_type.type)
             from .boolean_conversion import convert
             return convert(value, conversion)
         return _convert(value, balise)

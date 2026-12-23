@@ -21,8 +21,11 @@ class DocumentPreparationService:
             result["errors"].append("Le catalogue a changé pendant la préparation. Rechargez la page.")
             return result
         requirements = dict(TemplateBalise.objects.filter(id_template=template).values_list('code', 'required'))
+        defaults = dict(TemplateBalise.objects.filter(id_template=template).values_list('code', 'valeur_defaut'))
         balises = [copy(catalogue[code]) for code in codes]
         for balise in balises:
+            if balise.source == 'MANUELLE' and balise.id_template_id is None:
+                balise.valeur_defaut = defaults.get(balise.code)
             balise.visibility_rule = report.conditions.get(balise.code)
             balise.required = balise.code == 'document.numero' or requirements.get(balise.code, False)
             balise.allow_blank = not balise.required
